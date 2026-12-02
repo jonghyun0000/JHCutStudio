@@ -24,6 +24,8 @@ public struct TextStyle: Codable, Equatable, Sendable {
     public var lineSpacing: Double
     /// Optional wrapping width; legacy documents retain their 88% width.
     public var wrapWidthFraction: Double?
+    /// Word-highlight captions (2026-11-08): the word being spoken is drawn in this colour. nil = off.
+    public var highlightHex: String?
     public init(strokeHex: String = "000000", strokeWidth: Double = 0, backgroundHex: String = "000000", backgroundOpacity: Double = 0, padding: Double = 20, alignment: TextAlignment = .center, shadow: Bool = true, maxLines: Int = 0, lineSpacing: Double = 8) {
         self.strokeHex = strokeHex; self.strokeWidth = strokeWidth; self.backgroundHex = backgroundHex; self.backgroundOpacity = backgroundOpacity; self.padding = padding; self.alignment = alignment; self.shadow = shadow; self.maxLines = maxLines; self.lineSpacing = lineSpacing
     }
@@ -138,8 +140,13 @@ public struct TitlePreset: Codable, Identifiable, Equatable, Sendable {
         preset("side-note", "오른쪽 메모", "설명", "작은 메모를 남겨보세요", size: 46, x: 0.88, y: 0.73, alignment: .right, bg: "20252D", alpha: 0.8),
         preset("top-banner", "상단 배너", "소셜", "오늘의 주제", size: 68, color: "F0EDFF", y: 0.88, bg: "42346B", alpha: 0.92),
         preset("minimal", "미니멀 타이틀", "다큐", "시간의 기록", size: 100, y: 0.55, shadow: false),
-        preset("closing", "마지막 인사", "소셜", "시청해 주셔서 감사합니다", size: 68, color: "D8EAFF", y: 0.48, stroke: 2)
+        preset("closing", "마지막 인사", "소셜", "시청해 주셔서 감사합니다", size: 68, color: "D8EAFF", y: 0.48, stroke: 2),
+        // 2026-11-08: the word being spoken turns yellow (measured times with Apple speech recognition).
+        highlighting(preset("word-highlight", "단어 강조 · 쇼츠", "자막", "지금 말하는 단어가 노랗게 바뀝니다", size: 76, y: 0.28, stroke: 6), hex: "FFD60A")
     ]
+    private static func highlighting(_ preset: TitlePreset, hex: String) -> TitlePreset {
+        var result = preset; result.title.style?.highlightHex = hex; return result
+    }
     private static func preset(_ id: String, _ name: String, _ category: String, _ text: String, size: Double, color: String = "FFFFFF", x: Double = 0.5, y: Double, alignment: TextAlignment = .center, stroke: Double = 0, bg: String = "000000", alpha: Double = 0, padding: Double = 20, shadow: Bool = true) -> TitlePreset {
         TitlePreset(id: id, name: name, category: category, title: Title(text: text, fontName: "AppleSDGothicNeo-Bold", fontSize: size, colorHex: color, x: x, y: y, style: TextStyle(strokeWidth: stroke, backgroundHex: bg, backgroundOpacity: alpha, padding: padding, alignment: alignment, shadow: shadow)))
     }

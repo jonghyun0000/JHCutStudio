@@ -38,7 +38,8 @@ public struct AudioAnalysisResult: Codable, Equatable, Sendable {
     public let normalizationGain: Double?
     public let normalizationBoostLimited: Bool
     public let options: AudioAnalysisOptions
-    public let silenceRegions: [AudioSilenceRegion]
+    public internal(set) var silenceRegions: [AudioSilenceRegion]
+    public internal(set) var roomTone: RoomToneSummary?
 }
 public struct AudioAnalysisError: LocalizedError, Sendable {
     public let message: String
@@ -178,15 +179,29 @@ extension SourcePCM {
 
 public enum AudioAnalysis {
     public static func analyze(url: URL, sourceStart: MediaTime = .zero, duration: MediaTime? = nil,
-                               options: AudioAnalysisOptions = .init()) async throws -> AudioAnalysisResult {
+                               options: AudioAnalysisOptions = .init(), roomTone: RoomToneReference? = nil) async throws -> AudioAnalysisResult {
         guard options.silenceThresholdDBFS.isFinite, (-120...0).contains(options.silenceThresholdDBFS),
               options.minimumSilenceDuration.isFinite, (0.01...60).contains(options.minimumSilenceDuration),
               options.windowDuration.isFinite, (0.005...1).contains(options.windowDuration),
               options.normalizationTargetDBFS.isFinite, (-24...0).contains(options.normalizationTargetDBFS),
               options.maximumBoostDB.isFinite, (0...24).contains(options.maximumBoostDB) else { throw AudioAnalysisError("분석 임계값·구간 길이·정규화 설정을 확인하세요.") }
         let accumulator = Measurement(start: sourceStart.seconds, options: options)
-        let range = try await SourcePCM.read(url: url, sourceStart: sourceStart, duration: duration) { try accumulator.append($0) }
-        return try accumulator.finish(range: range)
+        var matcher: RoomToneMatcher?
+        if let roomTone {
+            guard let duration else { throw AudioAnalysisError("원본 1초 이상의 배경음이 남은 위치를 선택하세요.") }
+            matcher = try await RoomToneMatcher.prepare(url: url, selection: roomTone, sourceStart: sourceStart,
+                                                       duration: duration, minimumDuration: options.minimumSilenceDuration)
+        }
+        let range = try await SourcePCM.read(url: url, sourceStart: sourceStart, duration: duration) { chunk in
+            try accumulator.append(chunk)
+            try matcher?.append(chunk)
+        }
+        var result = try accumulator.finish(range: range)
+        if let matcher {
+            result.silenceRegions = try matcher.finish()
+            result.roomTone = matcher.summary
+        }
+        return result
     }
     private final class Measurement {
         let start: Double, options: AudioAnalysisOptions

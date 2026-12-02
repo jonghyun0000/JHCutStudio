@@ -64,12 +64,12 @@ struct CaptionsPanel: View {
                             Button { model.applyTitlePreset(preset, toAll: allCaptions) } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     PresetThumbnail(title: preset.title).frame(height: 65).frame(maxWidth: .infinity).background(JH.Palette.surface).clipShape(RoundedRectangle(cornerRadius: JH.Radius.chip, style: .continuous))
-                                    Text(preset.name).font(JH.Font.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
-                                    Text(preset.category).font(JH.Font.micro).foregroundStyle(.secondary)
+                                    Text(UIL10n.text(preset.name)).font(JH.Font.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                                    Text(UIL10n.text(preset.category)).font(JH.Font.micro).foregroundStyle(.secondary)
                                 }
                             }
                             .buttonStyle(.plain).disabled(model.isExporting)
-                            .accessibilityLabel(Text("\(preset.name) 스타일, \(preset.category)"))
+                            .accessibilityLabel(Text("\(UIL10n.text(preset.name)) 스타일, \(UIL10n.text(preset.category))"))
                             .accessibilityHint(Text(allCaptions ? "모든 자막에 적용합니다" : "선택한 자막에 적용합니다"))
                         }
                     }
@@ -150,7 +150,7 @@ struct CaptionsPanel: View {
                 HStack {
                     TextField("앞 문구의 문자 수", text: $splitPosition).textFieldStyle(.roundedBorder)
                     Button("문구 분할 미리보기") {
-                        guard let count = Int(splitPosition) else { model.error = "앞 문구의 문자 수를 정수로 입력하세요."; return }
+                        guard let count = Int(splitPosition) else { model.error = UIL10n.text("앞 문구의 문자 수를 정수로 입력하세요."); return }
                         model.previewCaptionSplit(characterOffset: count)
                     }.disabled(model.selected?.1.title == nil || model.busyDocument)
                 }.font(JH.Font.micro)
@@ -159,7 +159,7 @@ struct CaptionsPanel: View {
                 HStack {
                     TextField("이동 초 · ±", text: $offset).textFieldStyle(.roundedBorder)
                     Button("시간 이동 미리보기") {
-                        if let seconds = Double(offset) { model.offsetCaptions(seconds, preview: true) } else { model.error = "이동 시간을 숫자로 입력하세요." }
+                        if let seconds = Double(offset) { model.offsetCaptions(seconds, preview: true) } else { model.error = UIL10n.text("이동 시간을 숫자로 입력하세요.") }
                     }.disabled(model.busyDocument)
                 }.font(JH.Font.micro)
             }.buttonStyle(.jhTool)
@@ -437,6 +437,7 @@ struct CaptionBatchTools: View {
     @State private var y = ""
     @State private var startShift = ""
     @State private var endShift = ""
+    @State private var highlight = ""
     @State private var fit = false
     var body: some View {
         let _ = uiLocale.identifier // Refresh dynamic display strings without changing editor state.
@@ -447,6 +448,7 @@ struct CaptionBatchTools: View {
                 row("글자 크기", $size); row("글자색 RRGGBB", $color); row("외곽선색", $stroke); row("외곽선 두께", $strokeWidth)
                 row("배경색", $background); row("배경 불투명도 0~1", $opacity); row("목표 줄 수", $lines)
                 row("가로 위치 0~1", $x); row("세로 위치 0~1", $y); row("시작 이동(초)", $startShift); row("끝 이동(초)", $endShift)
+                row("단어 강조색 RRGGBB · 끄기 -", $highlight)
                 Toggle("안전 영역 안으로 자동 맞춤", isOn: $fit)
                 Button("적용") { apply() }.disabled(model.batchEditableCaptions.isEmpty || model.busyDocument)
             }.buttonStyle(.jhTool).font(JH.Font.caption)
@@ -463,6 +465,7 @@ struct CaptionBatchTools: View {
         change.backgroundHex = text(background); change.backgroundOpacity = number(opacity); change.maxLines = number(lines).map { Int($0) }
         change.x = number(x); change.y = number(y)
         change.startOffset = number(startShift).map { MediaTime(seconds: $0) }; change.endOffset = number(endShift).map { MediaTime(seconds: $0) }
+        change.highlightHex = highlight.trimmingCharacters(in: .whitespaces) == "-" ? "" : text(highlight)
         model.applyCaptionBatch(change, fitSafeArea: fit)
     }
 }

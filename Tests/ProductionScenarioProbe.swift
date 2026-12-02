@@ -133,8 +133,20 @@ import JHCutCore
                     try await wait(model, phase: "promo-translation-\(index + 1)", idle: { !model.productivityBusy })
                     var translated = CaptionQuery.entries(in: model.project.sequence, scope: scope, role: .translation, visibleOnly: true).map(\.clip)
                     var override: String?
-                    if translated.isEmpty && reviewBefore > 0 {
-                        check("Promo source \(index + 1) uncertain automatic translation is refused without edits", model.project == beforeTranslation && model.error?.contains("원문 언어 확인") == true)
+                    if reviewBefore > 0 {
+                        // Policy since 2026-11-06: uncertain sentences stay visible untranslated originals and the
+                        // rest translate; only a source made entirely of them is refused.
+                        let heldIDs = Set(originals.filter { $0.captionMetadata?.languageNeedsReview == true }.map(\.id))
+                        if reviewBefore == originals.count {
+                            check("Promo source \(index + 1) all-uncertain automatic translation is refused without edits", translated.isEmpty && model.project == beforeTranslation && model.error?.contains("원문 언어 확인") == true)
+                        } else {
+                            let visibleHeld = CaptionQuery.originals(in: model.project.sequence, scope: scope).map(\.clip).filter { heldIDs.contains($0.id) }
+                            check("Promo source \(index + 1) holds uncertain sentences as visible originals and translates the rest",
+                                  model.error == nil && translated.count == originals.count - reviewBefore
+                                  && Set(translated.compactMap { $0.captionMetadata?.translatedFrom }) == Set(originals.map(\.id)).subtracting(heldIDs)
+                                  && visibleHeld.count == heldIDs.count && visibleHeld.allSatisfy { $0.captionHidden != true },
+                                  "\(translated.count) translated, \(reviewBefore) held · " + (model.error ?? model.message))
+                        }
                         // Keep the same explicit-setting functional path as ad/dialogue, per source.
                         // A machine dominant label does not constitute human language confirmation.
                         let detected = Set(originals.compactMap { $0.captionMetadata?.clipLanguage })
@@ -236,8 +248,19 @@ import JHCutCore
                 model.translateCaptionTracks(scope: .all)
                 try await wait(model, phase: "dialogue-translation", idle: { !model.productivityBusy })
                 var translated = CaptionQuery.entries(in: model.project.sequence, scope: .all, role: .translation, visibleOnly: true).map(\.clip)
-                if translated.isEmpty && reviewBefore > 0 {
-                    check("Automatic translation refuses uncertain language and preserves originals", model.project == beforeTranslation && model.error?.contains("원문 언어 확인") == true)
+                if reviewBefore > 0 {
+                    // Policy since 2026-11-06: uncertain sentences are held as visible originals; the rest translate.
+                    let allOriginals = CaptionQuery.originals(in: model.project.sequence, scope: .all).map(\.clip)
+                    let heldIDs = Set(allOriginals.filter { $0.captionMetadata?.languageNeedsReview == true }.map(\.id))
+                    if reviewBefore == allOriginals.count {
+                        check("Automatic translation refuses an all-uncertain source and preserves originals", translated.isEmpty && model.project == beforeTranslation && model.error?.contains("원문 언어 확인") == true)
+                    } else {
+                        check("Automatic translation holds uncertain sentences as visible originals and translates the rest",
+                              model.error == nil && translated.count == allOriginals.count - reviewBefore
+                              && Set(translated.compactMap { $0.captionMetadata?.translatedFrom }) == Set(allOriginals.map(\.id)).subtracting(heldIDs)
+                              && allOriginals.filter { heldIDs.contains($0.id) }.allSatisfy { $0.captionHidden != true },
+                              "\(translated.count) translated, \(reviewBefore) held · " + (model.error ?? model.message))
+                    }
                     let detected = Set(original.compactMap { $0.captionMetadata?.originalLanguage })
                     guard detected.count == 1, let language = detected.first, CaptionLanguage(rawValue: language) != nil else { throw ProjectError("Mixed or unsupported language needs independent review") }
                     // Exercise the product's explicit source-language setting. This test operator uses

@@ -212,6 +212,13 @@ struct JHToolButtonStyle: PrimitiveButtonStyle {
     }
 }
 
+extension Binding where Value == Double {
+    /// Rounds to `step` as the value changes. A stepped `Slider` would draw a tick mark for every step.
+    func snapped(_ step: Double) -> Binding<Double> {
+        Binding(get: { wrappedValue }, set: { wrappedValue = ($0 / step).rounded() * step })
+    }
+}
+
 extension PrimitiveButtonStyle where Self == JHPrimaryButtonStyle {
     static var jhPrimary: JHPrimaryButtonStyle { JHPrimaryButtonStyle() }
 }

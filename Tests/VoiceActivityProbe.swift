@@ -261,7 +261,7 @@ import AVFoundation
    let file = root.appendingPathComponent("vad-speech-\(i).wav")
    let say = Process(); say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
    say.arguments = ["-v", "Yuna", "-r", "165", "--file-format=WAVE", "--data-format=LEI16@22050", "-o", file.path, text]
-   try say.run(); say.waitUntilExit()
+   _ = try ProbeSpeech.run(say)
    let a = try await MediaImporter.inspect(url: file); p.assets.append(a)
    p.sequence.tracks[ti].clips.append(Clip(assetID: a.id, start: MediaTime(seconds: at), duration: a.duration))
    // Ground truth is the voiced part (above −50 dBFS), not the file length with its silent padding.

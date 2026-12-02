@@ -13,6 +13,8 @@ struct RenderLayer {
     /// Drawn extent of the text, computed only for titles that use the typewriter reveal.
     var titleBounds: CGRect? = nil
     var outgoingFamily: UUID? = nil
+    /// Word-highlight captions: picks the raster with the spoken word coloured (nil = plain title).
+    var wordHighlighter: TitleWordHighlighter? = nil
 }
 
 final class TimelineInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
@@ -63,9 +65,21 @@ public final class TimelineCompositor: NSObject, AVVideoCompositing {
                 var groups: [(families: Set<UUID>, scene: BlendScene)] = []
                 for layer in instruction.layers {
                     let source: CIImage
-                    if let fixed = layer.image { source = fixed }
+                    let privacySeconds = layer.clip.sourceStart.seconds + (request.compositionTime - layer.clip.start.cmTime).seconds * (layer.clip.playbackRate ?? PlaybackRate()).multiplier
+                    if let plain = layer.image {
+                        let fixed = layer.wordHighlighter?.image(atLocal: (request.compositionTime - layer.clip.start.cmTime).seconds) ?? plain
+                        if let masks = layer.clip.privacyMasks, !masks.isEmpty {
+                            do { source = try PrivacyMaskRenderer.apply(to: fixed, masks: masks, sourceSeconds: privacySeconds, orientation: .identity) }
+                            catch { request.finish(with: error); return }
+                        } else { source = fixed }
+                    }
                     else if let trackID = layer.trackID, let frame = request.sourceFrame(byTrackID: trackID) {
                         var raw = CIImage(cvPixelBuffer: frame)
+                        // Privacy masks first: they are mapped into decoded-frame pixels and then follow stabilisation.
+                        if let masks = layer.clip.privacyMasks, !masks.isEmpty {
+                            do { raw = try PrivacyMaskRenderer.apply(to: raw, masks: masks, sourceSeconds: privacySeconds, orientation: layer.orientation) }
+                            catch { request.finish(with: error); return }
+                        }
                         // Before the track rotation: the analysed path is in decoded-frame axes.
                         if let plan = layer.stabilization { raw = Self.stabilized(raw, plan: plan, clip: layer.clip, localSeconds: (request.compositionTime - layer.clip.start.cmTime).seconds) }
                         let oriented = raw.transformed(by: layer.orientation)
@@ -183,5 +197,8 @@ public final class TimelineCompositor: NSObject, AVVideoCompositing {
 enum TitleRasterizer {
     static func image(title: Title, size: CGSize) throws -> CIImage {
         try StyledTitleRasterizer.image(title: title, size: size, style: StyledTitleRasterizer.style(for: title))
+    }
+    static func image(title: Title, size: CGSize, highlight: NSRange) throws -> CIImage {
+        try StyledTitleRasterizer.image(title: title, size: size, style: StyledTitleRasterizer.style(for: title), highlight: highlight)
     }
 }

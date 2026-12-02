@@ -299,7 +299,7 @@ final class TimelineCanvas: NSView {
                     for candidateTrack in model.project.sequence.tracks {
                         for candidate in candidateTrack.clips where selectedIDs.contains(candidate.id) {
                             guard !candidateTrack.isLocked else {
-                                dragClips = [:]; model.error = "선택한 클립 중 잠긴 트랙의 항목이 있습니다. 잠금을 해제한 뒤 이동하세요."
+                                dragClips = [:]; model.error = UIL10n.text("선택한 클립 중 잠긴 트랙의 항목이 있습니다. 잠금을 해제한 뒤 이동하세요.")
                                 needsDisplay = true; return
                             }
                             dragClips[candidate.id] = (candidateTrack.id, candidate)
@@ -321,7 +321,9 @@ final class TimelineCanvas: NSView {
     private func snappedDelta(_ delta: MediaTime, edges: [MediaTime], excluding: Set<UUID>) -> MediaTime {
         snapGuide = nil
         guard let model, model.snappingEnabled else { return delta }
+        // Markers (including beat and scene markers) are snap points too.
         let targets = [MediaTime.zero, frameTime(model.playhead)] + model.project.sequence.tracks.flatMap(\.clips).filter { !excluding.contains($0.id) }.flatMap { [$0.start, $0.end] }
+            + (model.project.sequence.markers ?? []).map(\.time)
         var distance = 8.0 / model.zoom
         var result = delta
         for edge in edges {

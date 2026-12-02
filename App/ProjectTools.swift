@@ -68,7 +68,7 @@ struct ProjectTools: View {
                     Picker("목표 음량", selection: $model.targetLUFS) { Text("-14 LUFS").tag(-14.0); Text("-16 LUFS").tag(-16.0); Text("-23 LUFS").tag(-23.0) }
                     Toggle("전체 믹스 음성 강조 · 대사 중심 영상용", isOn: $model.enhanceMixVoice)
                     Button("믹스 완성 버전 만들기") { model.masterMix() }.disabled(model.busyDocument || model.plan == nil)
-                    Text(UIL10n.text(model.mixStatus)).font(JH.Font.micro)
+                    Text(UIL10n.message(model.mixStatus)).font(JH.Font.micro)
                     Text("원본 버전 보존 · 저음 정리/압축/작은 잡음 감쇠 선택 · 샘플 피크 제한. 믹스 완성 후 편집을 바꾸면 원본 버전에서 다시 만드세요.").font(JH.Font.micro).foregroundStyle(.secondary)
                 }
                 section("제작 템플릿") {
@@ -117,12 +117,18 @@ struct ProjectTools: View {
                     }
                 }
 
+                DisclosureGroup("비디오 스코프") { ScopeTools(model: model).padding(.top, JH.Space.s) }
+                    .font(JH.Font.sectionTitle)
+
+                DisclosureGroup("다른 편집기로 보내기") { FCPXMLTools(model: model).padding(.top, JH.Space.s) }
+                    .font(JH.Font.sectionTitle)
+
                 DisclosureGroup("프록시 미리보기") {
                     VStack(alignment: .leading, spacing: JH.Space.s) {
                         Toggle("프록시 사용", isOn: $model.proxyEnabled)
                             .onChange(of: model.proxyEnabled) { model.rebuild() }
                             .disabled(model.proxyURLs.isEmpty || model.busyDocument)
-                        Text(UIL10n.text(model.proxyStatus)).font(JH.Font.micro).foregroundStyle(.secondary)
+                        Text(UIL10n.message(model.proxyStatus)).font(JH.Font.micro).foregroundStyle(.secondary)
                         HStack(spacing: JH.Space.s) {
                             Button("프록시 생성") { model.generateProxies() }.disabled(model.busyDocument)
                             Button("캐시 비우기") { model.clearProxies() }.disabled(model.busyDocument)

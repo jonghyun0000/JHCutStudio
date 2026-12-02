@@ -5,8 +5,10 @@ public struct CaptionCue: Codable, Identifiable, Equatable, Sendable {
     public var start: MediaTime
     public var duration: MediaTime
     public var text: String
-    public init(id: UUID = UUID(), start: MediaTime, duration: MediaTime, text: String) {
-        self.id = id; self.start = start; self.duration = duration; self.text = text
+    /// Measured words (absolute source seconds). nil for engines without word timing; omitted from JSON when nil.
+    public var words: [RecognizedWord]?
+    public init(id: UUID = UUID(), start: MediaTime, duration: MediaTime, text: String, words: [RecognizedWord]? = nil) {
+        self.id = id; self.start = start; self.duration = duration; self.text = text; self.words = words
     }
 }
 public enum SRTCodec {

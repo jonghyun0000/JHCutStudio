@@ -97,7 +97,7 @@ extension EditorModel {
 
     /// Plain-words reason shown for a missing file that the app made itself.
     func missingMediaHint(for asset: MediaAsset) -> String? {
-        let suffixes = ["· 정지 화면", "· 거꾸로", "· SDR 사본", "· 오디오", "완성 믹스"]
+        let suffixes = ["· 정지 화면", "· 거꾸로", "· SDR 사본", "· 오디오", "완성 믹스", "· 음성 정리", "· 배경 제거"]
         guard suffixes.contains(where: { asset.name.contains($0) }) else { return nil }
         return "앱이 만든 사본이라 원본에서 다시 만들 수 있습니다. ‘원본 모으기’로 만든 폴더에는 이 파일이 함께 들어 있습니다."
     }

@@ -119,7 +119,7 @@ import CryptoKit
   let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(fileURLWithPath: "Resources/Info.plist")), format: nil) as! [String: Any]
   let version = plist["CFBundleShortVersionString"] as? String ?? ""
   let readme = try String(contentsOf: URL(fileURLWithPath: "README.md"), encoding: .utf8), status = try String(contentsOf: URL(fileURLWithPath: "docs/STATUS.md"), encoding: .utf8)
-  check("App version is 0.7.x", version.hasPrefix("0.7."), version)
+  check("App version is 0.8.x", version.hasPrefix("0.8."), version)
   check("README and STATUS name the app version", readme.contains("JH CUT Studio \(version.split(separator: ".").prefix(2).joined(separator: "."))") && status.contains(version))
 
   let failures = rows.filter { ($0["passed"] as? Bool) != true }.count

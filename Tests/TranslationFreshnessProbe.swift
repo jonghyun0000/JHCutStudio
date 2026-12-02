@@ -131,7 +131,22 @@ import AppKit
         var uncertain = stale; uncertain.sequence.tracks[2].clips[ai].captionMetadata?.languageNeedsReview = true
         model.history = EditorHistory(project: uncertain); model.error = nil; requests = []
         model.translateCaptionTracks(scope: .groups([group])); try await settle()
-        check("Uncertain auto source never silently forces guessed translation", requests.isEmpty && model.project == uncertain && model.error?.contains("원문 언어 확인") == true)
+        // Policy since 2026-11-06: the uncertain sentence is held (no request, earlier translation kept as it was)
+        // while the rest of the group proceeds; here the rest is already current, so nothing changes.
+        check("Uncertain auto source never silently forces guessed translation", requests.isEmpty && model.project == uncertain && model.error == nil && model.message.contains("원문으로 두었습니다") && model.translationFreshness(forSource(model.project, a.id)) != .current)
+        var everyUncertain = uncertain
+        for index in everyUncertain.sequence.tracks[2].clips.indices where CaptionQuery.role(of: everyUncertain.sequence.tracks[2].clips[index]) == .original {
+            everyUncertain.sequence.tracks[2].clips[index].captionMetadata?.languageNeedsReview = true
+        }
+        model.history = EditorHistory(project: everyUncertain); model.error = nil; requests = []
+        model.translateCaptionTracks(scope: .groups([group])); try await settle()
+        check("A group of only uncertain sentences is refused without edits", requests.isEmpty && model.project == everyUncertain && model.error?.contains("원문 언어 확인") == true)
+        model.error = nil
+        model.translateCaptionTracks(scope: .groups([group]), automaticAfterRecognition: true); try await settle()
+        check("After recognition, all uncertain cues request review without an import failure dialog",
+              requests.isEmpty && model.project == everyUncertain && model.error == nil &&
+              model.message.contains("원문으로 두었습니다") && model.productivityStatus == model.message)
+        model.history = EditorHistory(project: uncertain); model.error = nil; requests = []
         model.error = nil; model.translationSourceLanguage = "en"; model.translateCaptionTracks(scope: .groups([group])); try await settle()
         check("Explicit source override permits reviewed translation", model.error == nil && model.translationFreshness(forSource(model.project, a.id)) == .current)
         model.translationSourceLanguage = "auto"

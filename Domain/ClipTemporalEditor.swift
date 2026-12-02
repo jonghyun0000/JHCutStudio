@@ -20,6 +20,10 @@ public enum ClipTemporalEditor {
             animation.timeOffset = (animation.timeOffset ?? 0) + offset.seconds * (animation.timeScale ?? 1)
             result.titleAnimation = animation
         }
+        if var timing = original.wordTiming {
+            timing.timeOffset = (timing.timeOffset ?? 0) + offset.seconds * (timing.timeScale ?? 1)
+            result.wordTiming = timing
+        }
         result.transitionAudioFades = try original.transitionAudioFades?.map { value in
             var fade = value; fade.start = try fade.start.subtracting(offset)
             fade.points = try fade.points?.map { var p = $0; p.time = try p.time.subtracting(offset); return p }; return fade
@@ -75,6 +79,10 @@ public enum ClipTemporalEditor {
             animation.referenceDuration = animation.referenceDuration ?? original.duration.seconds
             animation.timeScale = (animation.timeScale ?? 1) * original.duration.seconds / duration.seconds
             result.titleAnimation = animation
+        }
+        if var timing = original.wordTiming {
+            timing.timeScale = (timing.timeScale ?? 1) * original.duration.seconds / duration.seconds
+            result.wordTiming = timing
         }
         return result
     }

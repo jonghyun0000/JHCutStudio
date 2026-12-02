@@ -3,7 +3,7 @@ import Foundation
 import AVFoundation
 import CoreImage
 import CryptoKit
-import JHCutCore
+@testable import JHCutCore
 
 @main struct EngineProbe {
     struct Check: Codable { let name: String; let passed: Bool; let detail: String }
@@ -103,6 +103,7 @@ import JHCutCore
         let cached = try await WaveformAnalyzer.analyze(url: fixtures.bgm, bins: 80)
         check("Streaming waveform and cache", waveform.count == 80 && waveform.allSatisfy { $0.isFinite && $0 > 0.39 && $0 < 0.41 } && waveform == cached, "80 PCM peak bins, max=\(waveform.max() ?? -1); cached second result exact")
         try await verifyAudioLanePitch(audio: audio, folder: folder, check: check)
+        try await verifyResamplingTail(folder: folder, check: check)
         let data = try JSONEncoder().encode(checks)
         try data.write(to: folder.appendingPathComponent("engine-checks.json"), options: .atomic)
         let executable = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
@@ -161,6 +162,41 @@ import JHCutCore
         let overlap = try await TimelineRenderer.build(project: project([unity, scaled]))
         let algorithms = overlap.audioMix.inputParameters.map { $0.audioTimePitchAlgorithm }
         check("Overlapping unity and scaled lanes keep independent algorithms", algorithms.count == 2 && algorithms.contains(.varispeed) && algorithms.contains(.spectral), "packing preserves overlap and only the scaled lane corrects pitch")
+    }
+    static func verifyResamplingTail(folder: URL, check: (String, Bool, String) -> Void) async throws {
+        let source = folder.appendingPathComponent("resample-44100.m4a")
+        do {
+            let file = try AVAudioFile(forWriting: source, settings: [AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000])
+            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 132_300)!
+            buffer.frameLength = 132_300
+            for i in 0..<132_300 {
+                let value = Float(0.25 * sin(Double(i) * 2 * .pi * 440 / 44_100))
+                buffer.floatChannelData![0][i] = value; buffer.floatChannelData![1][i] = value
+            }
+            try file.write(from: buffer)
+        }
+        let asset = try await MediaImporter.inspect(url: source)
+        var p = Project(name: "44.1k AAC resampling tail"); p.assets = [asset]
+        p.sequence.width = 160; p.sequence.height = 90
+        p.sequence.tracks[3].clips = [Clip(assetID: asset.id, sourceStart: MediaTime(seconds: 0.5), duration: MediaTime(seconds: 2))]
+        let plan = try await TimelineRenderer.build(project: p)
+        let movie = folder.appendingPathComponent("resample-44100.mp4")
+        try await ExportJob().export(plan: plan, to: movie) { _ in }
+        let pcm = try await audioPCM(movie)
+        let decoded = try await MediaInspection.decode(movie)
+        check("44.1k AAC export fills only terminal resampling gap", pcm.count == 96_000 && decoded.frameCount == 60 && decoded.monotonic,
+              "exact2s output: PCM=\(pcm.count), video=\(decoded.frameCount)")
+        let level = sqrt(pcm[24_000..<72_000].reduce(0.0) { $0 + Double($1 * $1) } / 48_000)
+        var crossings = 0
+        for i in 24_001..<72_000 where pcm[i-1] <= 0 && pcm[i] > 0 { crossings += 1 }
+        check("Resampling tail fix preserves retained signal pitch and level", abs(crossings - 440) <= 2 && level > 0.16 && level < 0.19,
+              "middle1s: \(crossings)Hz, RMS \(level)")
+        let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: 2, interleaved: true)!.formatDescription
+        let tooLarge = try ExportJob.resamplingTail(from: CMTime(value: 95_000, timescale: 48_000), until: CMTime(seconds: 2, preferredTimescale: 48_000), format: format)
+        let offGrid = try ExportJob.resamplingTail(from: CMTime(value: 191_999, timescale: 96_000), until: CMTime(seconds: 2, preferredTimescale: 48_000), format: format)
+        check("Tail compensation refuses large gaps and off-grid timestamps", tooLarge == nil && offGrid == nil,
+              "does not disguise larger audio loss or retime existing samples")
     }
     static func audioPCM(_ url: URL) async throws -> [Float] {
         let asset = AVURLAsset(url: url)

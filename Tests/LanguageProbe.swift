@@ -80,8 +80,19 @@ import JHCutCore
   let review = model.captionClips.filter { $0.captionMetadata?.translatedFrom == nil && $0.captionMetadata?.languageNeedsReview == true && $0.captionMetadata?.languageManual != true }
   if !review.isEmpty {
    let beforeReview = model.project; model.error = nil
+   let reviewIDs = Set(review.map(\.id))
+   let onlyReview = model.captionClips.filter { $0.captionMetadata?.translatedFrom == nil }.allSatisfy { reviewIDs.contains($0.id) }
    model.translateCaptionTracks(); while model.productivityBusy { try await Task.sleep(nanoseconds: 50_000_000) }
-   check("Unreviewed mixed-language translation is atomic and blocked", model.project == beforeReview && model.error?.contains("원문 언어 확인") == true)
+   if onlyReview {
+    check("Translation of only unreviewed sentences is refused without edits", model.project == beforeReview && model.error?.contains("원문 언어 확인") == true)
+   } else {
+    // Policy since 2026-11-06: unreviewed sentences are held as visible originals; the rest translate.
+    let made = model.captionClips.filter { $0.captionMetadata?.translatedFrom != nil }
+    check("Unreviewed sentences are held as visible originals while the rest translate",
+          model.error == nil && !made.isEmpty && made.allSatisfy { !reviewIDs.contains($0.captionMetadata?.translatedFrom ?? UUID()) }
+          && model.captionClips.filter { reviewIDs.contains($0.id) }.allSatisfy { $0.captionHidden != true } && model.message.contains("원문으로 두었습니다"),
+          model.error ?? model.message)
+   }
   }
   let ranges = try JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("known-synthetic-languages.json"))) as! [[String: Any]]
   var decisions: [[String: Any]] = []
@@ -126,7 +137,7 @@ import JHCutCore
   for (i, (language, voice, text)) in lines.enumerated() {
    let audio = root.appendingPathComponent("mixed-\(i).aiff")
    let say = Process(); say.executableURL = URL(fileURLWithPath: "/usr/bin/say"); say.arguments = ["-v", voice, "-r", "160", "-o", audio.path, text]
-   try say.run(); say.waitUntilExit()
+   _ = try ProbeSpeech.run(say)
    let a = try await MediaImporter.inspect(url: audio); p.assets.append(a)
    ranges.append(["language": language, "start": at.seconds, "end": (at + a.duration).seconds, "text": text, "voice": voice])
    p.sequence.tracks[ti].clips.append(Clip(assetID: a.id, start: at, duration: a.duration)); at = at + a.duration + MediaTime(seconds: 1)

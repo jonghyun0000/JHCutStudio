@@ -14,6 +14,98 @@ enum UIL10n {
         return preferred.first?.lowercased().hasPrefix("en") == true ? "en" : "ko"
     }
     private static let formatFallbacks: [String: String] = [
+        "ui.cutout.progress": "인물 배경 제거 중 · %ld%%",
+        "ui.autoedit.captions": "자막 %ld개",
+        "ui.autoedit.silence": "무음 %ld곳 %.1f초 제거",
+        "ui.speech.system.ready": "Apple 음성 인식 · %@ · 이 Mac에서 바로 인식합니다 (내려받기 없음)",
+        "ui.speech.system.download": "Apple 음성 인식 · %@ 모델을 macOS가 먼저 내려받아야 합니다.",
+        "ui.speech.system.consent": "macOS가 %@ 음성 인식 모델을 내려받아 설치합니다. 용량은 macOS가 관리하며 수백 MB일 수 있습니다. 설치 후에는 인터넷 없이 이 Mac에서만 인식합니다.",
+        "ui.speech.system.installing": "Apple 음성 모델 내려받는 중 · %ld%%",
+        "ui.speech.system.done": "자막 %ld개 생성 · Apple 음성 인식 · 단어 시간 포함 · %.1f초 소요",
+        "ui.cutout.done": "인물 배경 제거 완료 · 사람이 보인 프레임 %ld%% · 한 번 실행취소로 원래 화면",
+        "ui.fcpxml.done": "FCPXML 저장됨 · 클립 %ld개",
+        "ui.fcpxml.doneWithLosses": "FCPXML 저장됨 · 클립 %ld개 · 넘어가지 않는 항목 %ld종류 (프로젝트 패널에서 확인)",
+        "ui.fcpxml.clips": "내보낸 클립 %ld개",
+        "ui.fcpxml.missing": "지금 찾을 수 없는 파일: %@",
+        "ui.fcpxml.loss": "%@ · 클립 %ld개",
+        "ui.color.referenceSet": "‘%@’을(를) 색 맞추기 기준으로 지정했습니다.",
+        "ui.color.reference": "기준: %@",
+        "ui.color.strength": "강도 %ld%%",
+        "ui.color.lutName": "색 맞추기 · %@",
+        "ui.color.matched": "‘%@’에 색을 맞췄습니다 · 한 번 실행취소로 원래 색",
+        "ui.color.summary": "밝기 중앙값 %.0f → %.0f · 색 치우침 보정 a %+.1f, b %+.1f",
+        "ui.scope.summary": "평균 밝기 %.0f%% · 하얗게 날아감 %.1f%% · 까맣게 뭉침 %.1f%%",
+        "ui.voice.defaultNote": "기본 %ld%%. 높일수록 배경이 더 줄지만, 시끄러운 곳에서 멀리 말한 소리는 함께 뭉개질 수 있습니다.",
+        "ui.voice.progress": "음성 정리 중 · %ld%%",
+        "ui.voice.strength": "강도 %ld%%",
+        "ui.voice.done": "음성 정리 완료 · 처리 지연 %.1fms 보정 · 크기 %.1fdB 조정 · 한 번 실행취소로 원래 소리",
+        "ui.beat.progress": "박자 찾는 중 · %ld%%",
+        "ui.beat.found": "약 %.1f BPM · 박자 %ld개를 찾았습니다",
+        "ui.beat.tempo": "템포 약 %.1f BPM · 뚜렷함 %ld%%",
+        "ui.beat.add": "마커 %ld개 추가",
+        "ui.beat.markers": "박자 마커 %ld개 추가 · 한 번 실행취소로 복원",
+        "ui.privacy.progress": "얼굴 찾는 중 · %ld%%",
+        "ui.privacy.found": "얼굴 %ld명을 찾아 가렸습니다 · 한 번 실행취소로 복원",
+        "ui.privacy.tracking": "영역 따라가는 중 · %ld%%",
+        "ui.privacy.tracked": "영역을 %.1f초 동안 따라가도록 바꿨습니다 · 한 번 실행취소로 복원",
+        "ui.privacy.span": "%.1f초",
+        "ui.reframe.progress": "피사체 찾는 중 · %ld%%",
+        "ui.reframe.found": "피사체 분석 완료 · %ld%% 구간에서 얼굴·사람·대상을 찾았습니다",
+        "ui.reframe.smoothing": "따라가는 부드러움 %.1f초",
+        "ui.reframe.applied": "피사체 따라가기 적용 · 위치 키프레임 %ld개 · 한 번 실행취소로 복원",
+        "ui.nl.fail.time": "‘%@’: 시간을 찾지 못했습니다. 예: 3초, 1분 20초, 1:20",
+        "ui.nl.fail.amount": "‘%@’: 얼마나 바꿀지 알려 주세요. 예: 30%%, 절반, 2배",
+        "ui.nl.fail.text": "‘%@’: 넣을 문구를 따옴표 안에 적어 주세요.",
+        "ui.nl.fail.ambiguous": "‘%@’: 앞인지 끝인지, 또는 어디부터 어디까지인지 알려 주세요.",
+        "ui.nl.fail.unknown": "‘%@’: 아직 이해하지 못하는 요청입니다. 아래 예시처럼 말해 보세요.",
+        "ui.nl.applied": "요청한 편집 %ld단계를 적용했습니다 · 한 번 실행취소로 되돌릴 수 있습니다",
+        "ui.nl.remove": "%@–%@ 삭제 (%.2f초)",
+        "ui.nl.keep": "%@–%@만 남기기",
+        "ui.nl.split": "%@에서 나누기 (클립 %ld개)",
+        "ui.nl.marker": "%@에 마커 추가",
+        "ui.nl.volume.set": "%@ 음량을 %ld%%로 (클립 %ld개)",
+        "ui.nl.volume.change": "%@ 음량 ×%.2f (클립 %ld개)",
+        "ui.nl.mute": "%@ 소리 끄기 (클립 %ld개)",
+        "ui.nl.speed": "‘%@’ 속도 %.2f배",
+        "ui.nl.title": "%@부터 %.1f초 동안 제목 ‘%@’ 추가",
+        "ui.nl.fadein": "‘%@’ 처음 %.1f초 페이드 인",
+        "ui.nl.fadeout": "‘%@’ 끝 %.1f초 페이드 아웃",
+        "ui.nl.fillers": "군말 문장 %ld개 삭제 (%.2f초)",
+        "ui.nl.seek": "%@로 이동",
+        "ui.nl.model.used": "Apple 온디바이스 모델로 이해한 부분: %@ · 내용을 확인하세요",
+        "ui.shorts.progress": "쇼츠 후보 분석 중 · %ld%%",
+        "ui.shorts.name": "쇼츠 %ld · %@–%@",
+        "ui.shorts.created": "쇼츠 %ld개를 만들고 첫 번째를 열었습니다 · 한 번 실행취소로 되돌릴 수 있습니다",
+        "ui.shorts.seconds": "%ld초",
+        "ui.shorts.count": "후보 수 %ld개",
+        "ui.shorts.make": "선택한 후보로 세로 쇼츠 %ld개 만들기",
+        "ui.shorts.range": "%@ · %.0f초",
+        "ui.shorts.score": "점수 %ld",
+        "ui.shorts.reason.speech": "말소리 %ld%%",
+        "ui.shorts.reason.loud": "큰 소리 %ld구간",
+        "ui.shorts.reason.events": "웃음·박수 %ld회",
+        "ui.shorts.reason.keyword": "‘%@’ %ld회",
+        "ui.shorts.reason.scenes": "장면 전환 %ld회",
+        "ui.shorts.reason.quiet": "조용한 부분 %ld%%",
+        "ui.scene.progress": "장면 전환 찾는 중 · %ld%%",
+        "ui.scene.found": "장면 전환 %ld곳 찾음 · 분석 %.1f초 · 확인 후 나누거나 마커로 추가하세요",
+        "ui.scene.sensitivity": "민감도 %ld%%",
+        "ui.scene.summary": "이 클립 안 %ld곳 · 선택 %ld곳",
+        "ui.scene.strength": "변화 %ld%%",
+        "ui.scene.split": "%ld곳에서 클립을 나눴습니다 · 한 번 실행취소로 복원",
+        "ui.scene.markers": "장면 마커 %ld개 추가 · 한 번 실행취소로 복원",
+        "ui.transcript.summary": "선택 %ld개 · 제거 예정 %.2f초 · 결과 %.2f초",
+        "ui.transcript.applied.remove": "문장 %ld개 · %.2f초 삭제됨 · 한 번 실행취소로 복원",
+        "ui.transcript.applied.keep": "선택 문장 %ld개만 남김 · %.2f초 삭제됨 · 한 번 실행취소로 복원",
+        "ui.transcript.count": "문장 %ld개",
+        "ui.transcript.candidates": "후보 %ld개를 선택했습니다. 재생해 확인한 뒤 적용하세요.",
+        "ui.transcript.shortened": "겹친 말소리 때문에 일부만 잘리는 문장 %ld개",
+        "ui.silence.threshold": "무음 기준 %.0f dBFS",
+        "ui.silence.minimum": "최소 무음 %.1f초",
+        "ui.silence.padding": "양끝 보존 여백 각각 %.2f초",
+        "ui.silence.summary": "선택 %ld개 · 제거 예정 %.2f초",
+        "ui.silence.cut": "%.2f–%.2f초 · %.2f초 제거",
+        "ui.silence.applied": "무음 %ld개 · %.2f초 제거됨 · 한 번 실행취소로 복원",
         "ui.project.canvas.preset": "%@ · %ld×%ld",
         "ui.project.canvas.custom": "사용자 지정 · %ld×%ld",
         "ui.project.export.estimate": "예상 %ldMB",
@@ -34,6 +126,10 @@ enum UIL10n {
         "ui.duration": "전체 길이 %@",
         "ui.export.completed": "영상 출력 완료 · %@",
         "ui.export.progress": "영상 출력 중 %ld%%",
+        "ui.export.restarting": "출력이 멈춰 처음부터 다시 출력합니다 · %ld/%ld번째 시도",
+        "ui.translate.heldNote": "언어 확인이 필요한 자막 %ld개는 번역하지 않고 원문으로 두었습니다 · 자막 목록에서 언어를 지정한 뒤 다시 번역하세요",
+        "ui.translate.heldCount": "언어 확인이 필요한 자막 %ld개 · 추측해서 번역하지 않고 원문으로 두었습니다.",
+        "ui.translate.heldSuggested": "모두 %@(으)로 지정하고 번역 · 주변 자막의 언어",
         "ui.import.count": "미디어 %ld개 가져옴 · 한 번의 실행취소로 되돌릴 수 있습니다.",
         "ui.inspector.count": "속성 · %ld개 선택",
         "ui.media.count": "미디어 %ld개",
@@ -64,13 +160,95 @@ enum UIL10n {
               let selected = Bundle(path: path) else { return formatFallbacks[key] ?? key }
         return selected.localizedString(forKey: key, value: formatFallbacks[key] ?? key, table: "Localizable")
     }
+    /// Display name of a track. Stored names are user data and are never rewritten; in English the
+    /// default names and the generated parts of names such as “자동 자막 · 한국어 · file.mov” are shown
+    /// translated, part by part, while file names and names the user typed stay as they are.
+    static func trackName(_ name: String) -> String {
+        guard language() != "ko" else { return name }
+        return name.components(separatedBy: " · ").map { text($0) }.joined(separator: " · ")
+    }
     static func format(_ key: String, _ arguments: CVarArg...) -> String {
         format(key, bundle: .main, language: language(), arguments: arguments)
+    }
+    /// Display text of a status or error message assembled in code (2026-11-08). The Korean UI shows it
+    /// unchanged. In English each part is looked up: the whole message, then each line and " · " part; a
+    /// translated "prefix: " keeps the rest (file and clip names) as written; catalog messages with %@
+    /// (Korean key, English value) match a part and copy the %@ pieces across. Untranslated parts stay as
+    /// written, never guessed.
+    static func message(_ text: String, bundle: Bundle = .main, language: String? = nil) -> String {
+        let code = language ?? self.language()
+        guard code != "ko", !text.isEmpty else { return text }
+        func translated(_ part: String) -> String {
+            let direct = self.text(part, bundle: bundle, language: code)
+            if direct != part || !hasHangul(part) { return direct }
+            for template in templates(bundle: bundle, language: code) { if let value = template.apply(part) { return value } }
+            if let colon = part.range(of: ": ") {
+                let head = String(part[..<colon.upperBound]), bare = String(part[..<colon.lowerBound]), tail = String(part[colon.upperBound...])
+                let withColon = self.text(head, bundle: bundle, language: code)
+                if withColon != head { return withColon + tail }
+                let plain = self.text(bare, bundle: bundle, language: code)
+                if plain != bare { return plain + ": " + tail }
+            }
+            return part
+        }
+        let whole = translated(text)
+        if whole != text { return whole }
+        return text.components(separatedBy: "\n").map { line in
+            line.components(separatedBy: " · ").map(translated).joined(separator: " · ")
+        }.joined(separator: "\n")
+    }
+    static func hasHangul(_ text: String) -> Bool { text.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) || (0x3131...0x318E).contains($0.value) } }
+    /// A catalog message whose only specifiers are %@, matched against a whole message part.
+    struct MessageTemplate {
+        let pattern: NSRegularExpression
+        let output: String
+        func apply(_ part: String) -> String? {
+            guard let match = pattern.firstMatch(in: part, range: NSRange(part.startIndex..., in: part)) else { return nil }
+            var result = "", rest = Substring(output), index = 1
+            while let marker = rest.range(of: "%@") {
+                result += rest[..<marker.lowerBound]
+                if index < match.numberOfRanges, let range = Range(match.range(at: index), in: part) { result += part[range] }
+                index += 1; rest = rest[marker.upperBound...]
+            }
+            return result + rest
+        }
+    }
+    private final class TemplateStore: @unchecked Sendable {
+        let lock = NSLock(); var byKey: [String: [MessageTemplate]] = [:]
+    }
+    private static let templateStore = TemplateStore()
+    static func templates(bundle: Bundle, language: String) -> [MessageTemplate] {
+        guard let path = bundle.path(forResource: language, ofType: "lproj"), let url = Bundle(path: path)?.url(forResource: "Localizable", withExtension: "strings") else { return [] }
+        let key = url.path
+        templateStore.lock.lock(); defer { templateStore.lock.unlock() }
+        if let cached = templateStore.byKey[key] { return cached }
+        let catalog = (NSDictionary(contentsOf: url) as? [String: String]) ?? [:]
+        let made: [MessageTemplate] = catalog.compactMap { source, value in
+            guard source.contains("%@"), !source.hasPrefix("ui."), hasHangul(source),
+                  source.replacingOccurrences(of: "%@", with: "").replacingOccurrences(of: "%%", with: "").contains("%") == false,
+                  value.components(separatedBy: "%@").count == source.components(separatedBy: "%@").count else { return nil }
+            let escaped = NSRegularExpression.escapedPattern(for: source).replacingOccurrences(of: "%@", with: "(.+?)")
+            guard let pattern = try? NSRegularExpression(pattern: "^" + escaped + "$", options: [.dotMatchesLineSeparators]) else { return nil }
+            return MessageTemplate(pattern: pattern, output: value)
+        }.sorted { $0.output.count > $1.output.count }
+        templateStore.byKey[key] = made
+        return made
     }
     // Dependency injection exercises the production formatting path with temporary resource bundles.
     static func format(_ key: String, bundle: Bundle, language: String, arguments: [CVarArg]) -> String {
         String(format: text(key, bundle: bundle, language: language), locale: Locale(identifier: language), arguments: arguments)
     }
+}
+
+/// Steps of the one-click auto edit. Each step is the editor's own tool with its usual defaults and
+/// stays its own Undo step. Order: voice cleanup → captions on the whole clip → silence removal, so
+/// one caption track is made from uncut speech and the silence cut then trims those captions with the
+/// footage (word timings follow, see `ClipTemporalEditor`).
+struct AutoEditOptions: Equatable {
+    var cleanVoice = false
+    var captions = true
+    var highlightWords = true
+    var removeSilence = true
 }
 
 @MainActor
@@ -121,7 +299,7 @@ final class EditorModel: ObservableObject {
     @Published var documentURL: URL? { didSet { asyncDocumentRevision &+= 1 } }
     // In-memory history retains the original document's relative reference base across Save As.
     @Published var mediaBaseURL: URL? { didSet { asyncDocumentRevision &+= 1 } }
-    @Published var message = "영상을 가져와 첫 타임라인을 시작하세요."
+    @Published var message = UIL10n.text("영상을 가져와 첫 타임라인을 시작하세요.")
     @Published var error: String?
     @Published var isBuilding = false
     @Published var isImporting = false
@@ -190,16 +368,52 @@ final class EditorModel: ObservableObject {
     @Published var proxyEnabled = false
     @Published var proxyBusy = false
     @Published var proxyProgress = 0.0
-    @Published var proxyStatus = "원본 미디어로 미리보기"
+    @Published var proxyStatus = UIL10n.text("원본 미디어로 미리보기")
     @Published var importProgress = 0.0
     @Published var productivityBusy = false
     @Published var productivityStatus = ""
     @Published var audioResult: AudioAnalysisResult?
+    @Published var silenceThresholdDBFS = -50.0
+    @Published var silenceMinimumDuration = 0.6
+    @Published var silencePadding = 0.15
+    @Published var selectedSilenceCutIDs: Set<Int> = []
+    /// Scene (shot) detection of the selected video's source range; candidates until the user splits or marks.
+    @Published var sceneAnalysis: SceneAnalysisRecord?
+    @Published var sceneSensitivity = 0.5
+    @Published var selectedSceneCutIDs: Set<Int> = []
+    /// Measured signals for shorts candidates of the selected video's source range (not saved in the document).
+    @Published var shortsAnalysis: ShortsAnalysisRecord?
+    /// Subject path for automatic reframing of the selected video's source range (not saved in the document).
+    @Published var reframeAnalysis: ReframeAnalysisRecord?
+    @Published var reframeSmoothing = 1.0
+    /// Beats of the selected sound's source range (not saved in the document).
+    @Published var beatAnalysis: BeatAnalysisRecord?
+    /// Video scopes of the previewed frame at the playhead (not saved in the document).
+    @Published var scopeAnalysis: ScopeAnalysis?
+    @Published var scopeTime: Double?
+    var scopeTask: Task<Void, Never>?
+    /// Reference clip for colour match and what the last match measured (not saved in the document).
+    @Published var colorMatchReferenceID: UUID?
+    @Published var colorMatchStatistics: ColorMatchRecord?
+    /// What the last FCPXML export carried and what it could not (not saved in the document).
+    @Published var fcpxmlResult: FCPXMLExportResult?
+    /// Test seam: a matte in place of Apple's person segmentation (generated footage has no people to find).
+    var personMatteOverride: PersonMatteSource?
     @Published var analyzedClip: Clip?
     @Published var analyzedAsset: MediaAsset?
     @Published var analyzedProjectID: UUID?
+    /// "system" = Apple speech recognition (macOS 26, on device, measured word times); "base"/"small" = Whisper.
+    /// Headless probes keep the Whisper default; the app adopts Apple speech on first launch when it is ready.
     @Published var speechModelID = "base"
     var speechModelSpec: WhisperModelSpec { speechModelID == "small" ? .small : .base }
+    var usesSystemSpeech: Bool { speechModelID == "system" }
+    @Published var systemSpeechStatus: SystemSpeechStatus?
+    /// One-click auto edit (2026-11-08): the step running now, nil when idle.
+    @Published var autoEditStep: String?
+    @Published var autoEditOptions = AutoEditOptions()
+    var autoEditTask: Task<Void, Never>?
+    var systemSpeechCheck: Task<Void, Never>?
+    static let speechEnginePreferenceKey = "JHCutStudio.speechEngine"
     @Published var speechOptions = SpeechOptions()
     @Published var autoCaptionImportedVideos = true
     @Published var translateAfterTranscription = true
@@ -283,9 +497,11 @@ final class EditorModel: ObservableObject {
     @Published var exportSidecarSRT = false
     @Published var diagnostics: DiagnosticReport?
     @Published var backupEntries: [ProjectBackup.Entry] = []
-    @Published var backupStatus = "백업은 마지막 저장본이며 원본 미디어를 포함하지 않습니다."
+    @Published var backupStatus = UIL10n.text("백업은 마지막 저장본이며 원본 미디어를 포함하지 않습니다.")
     var backupRoot = ProjectBackup.defaultRoot
     @Published var exportQualityStatus = ""
+    /// Set while an export runs again from the beginning after a stalled attempt.
+    @Published var exportRestartNote: String?
     @Published var lastQualityReport: OutputQualityReport?
     @Published var lastQualityReportURL: URL?
     var lastExportedRequest: QueuedExport?
@@ -453,7 +669,7 @@ final class EditorModel: ObservableObject {
             let before = project
             try history.apply(command)
             guard project != before else { return true }
-            message = "편집 적용됨"; scheduleRecovery()
+            message = UIL10n.text("편집 적용됨"); scheduleRecovery()
             let existing = Set(project.sequence.tracks.flatMap(\.clips).map(\.id))
             selectedClipIDs.formIntersection(existing)
             if let id = selectedClipID, !existing.contains(id) { selectedClipID = selectedClipIDs.first }
@@ -464,21 +680,24 @@ final class EditorModel: ObservableObject {
     func undo() {
         guard !isExporting else { return }
         if let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.isEditable { text.undoManager?.undo(); return }
-        history.undo(); message = "타임라인 실행취소"; scheduleRecovery(); rebuild()
+        history.undo(); message = UIL10n.text("타임라인 실행취소"); scheduleRecovery(); rebuild()
     }
     func redo() {
         guard !isExporting else { return }
         if let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.isEditable { text.undoManager?.redo(); return }
-        history.redo(); message = "타임라인 재실행"; scheduleRecovery(); rebuild()
+        history.redo(); message = UIL10n.text("타임라인 재실행"); scheduleRecovery(); rebuild()
     }
     var playbackObservation: PlaybackObservation?
     private var pendingSeek: (id: UUID, target: Double)?
 
     func seek(_ seconds: Double) {
-        guard seconds.isFinite else { error = "이동 시간을 유효한 숫자로 입력하세요."; return }
+        guard seconds.isFinite else { error = UIL10n.text("이동 시간을 유효한 숫자로 입력하세요."); return }
         let time = snapped(seconds)
         playhead = time.seconds
         playbackObservation?.sample("seek-request", displayedTime: time.seconds)
+        // While a rebuild runs, the item on screen shows the previous edit: keep the requested position
+        // only. The finished build seeks its new item to `playhead`.
+        guard !isBuilding else { return }
         let requestID = UUID(), expectedItem = player.currentItem, generation = buildGeneration
         pendingSeek = (requestID, time.seconds)
         player.seek(to: time.cmTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
@@ -505,7 +724,7 @@ final class EditorModel: ObservableObject {
             pausePlayback(); return
         }
         guard !isBuilding, plan != nil else { return }
-        if loopEnabled, validLoopRange == nil { error = "반복 구간의 시작·끝을 영상 길이 안에서 지정하세요."; return }
+        if loopEnabled, validLoopRange == nil { error = UIL10n.text("반복 구간의 시작·끝을 영상 길이 안에서 지정하세요."); return }
         stopAudition()
         if playhead >= project.sequence.duration.seconds - frameStep { seek(0) }
         playing = true
@@ -517,7 +736,8 @@ final class EditorModel: ObservableObject {
         playing = false
         // A seek completes asynchronously. Pausing must not replace its requested position with
         // the old clock reading while the decoder is still moving to the new frame.
-        let seconds = pendingSeek?.target ?? player.currentTime().seconds
+        // During a rebuild the item on screen is the previous edit; its clock is not the playhead.
+        let seconds = pendingSeek?.target ?? (isBuilding ? playhead : player.currentTime().seconds)
         if seconds.isFinite { playhead = max(0, min(project.sequence.duration.seconds, seconds)) }
         playbackObservation?.sample("pause-complete", displayedTime: playhead)
     }
@@ -535,9 +755,12 @@ final class EditorModel: ObservableObject {
         playbackObservation?.sample("rebuild-paused", displayedTime: playhead)
         playbackObservation?.stop()
         phase("paused")
-        plan = nil; player.replaceCurrentItem(with: nil)
+        // 2026-11-08: the previous item stays on screen (paused, playback blocked while building) until
+        // the new one is attached, as the live-control path already does. Retiring it first showed a black
+        // preview for the whole build after every edit. An empty timeline or a failed build still clears it.
+        plan = nil
         phase("itemRetired")
-        guard project.sequence.duration > .zero else { isBuilding = false; return }
+        guard project.sequence.duration > .zero else { player.replaceCurrentItem(with: nil); isBuilding = false; return }
         isBuilding = true
         let snapshot = project, url = mediaBaseURL
         let overrides = proxyEnabled ? proxyURLs : [:]
@@ -574,8 +797,10 @@ final class EditorModel: ObservableObject {
                 phase("seekRequested")
             } catch {
                 guard let self, !Task.isCancelled, self.buildGeneration == generation else { return }
+                // Never leave the previous edit on screen as if it were the current one.
+                self.player.replaceCurrentItem(with: nil)
                 self.isBuilding = false; self.error = error.localizedDescription
-                self.message = "미리보기를 만들지 못했습니다. 미디어와 오류를 확인하세요."
+                self.message = UIL10n.text("미리보기를 만들지 못했습니다. 미디어와 오류를 확인하세요.")
             }
         }
     }
@@ -695,7 +920,7 @@ final class EditorModel: ObservableObject {
                 try await checkpointAsyncJob(ticket, "import.beforeApply")
                 for identity in identities { try await identity.validate() }
                 try validateAsyncJob(ticket)
-                guard !assets.isEmpty else { error = failures.joined(separator: "\n"); message = "가져올 수 있는 미디어가 없습니다."; return }
+                guard !assets.isEmpty else { error = failures.joined(separator: "\n"); message = UIL10n.text("가져올 수 있는 미디어가 없습니다."); return }
                 guard perform(.batch(assets.map { .addAsset($0) })) else { return }
                 selectedAssetID = assets.last?.id
                 message = UIL10n.format("ui.import.count", assets.count)
@@ -830,7 +1055,7 @@ final class EditorModel: ObservableObject {
                         recoveryTask?.cancel(); stopAudition(); resetProductivityState()
                         history = EditorHistory(project: recovered); diskRevision = nil; documentURL = nil; mediaBaseURL = url
                         selectedClipID = nil; selectedClipIDs = []; playhead = 0; savedData = nil
-                        self.error = nil; message = "백업 복구됨 · 다른 이름으로 저장하세요."; if !restoreBundledLibraryMedia() { rebuild() }
+                        self.error = nil; message = UIL10n.text("백업 복구됨 · 다른 이름으로 저장하세요."); if !restoreBundledLibraryMedia() { rebuild() }
                     } catch { self.error = error.localizedDescription }
                 }
             }
@@ -915,7 +1140,7 @@ final class EditorModel: ObservableObject {
                 }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "소재 추가 취소됨 · 프로젝트는 바뀌지 않았습니다." }
+                if Task.isCancelled { message = UIL10n.text("소재 추가 취소됨 · 프로젝트는 바뀌지 않았습니다.") }
                 else { self.error = error.localizedDescription }
             }
         }
@@ -974,13 +1199,13 @@ final class EditorModel: ObservableObject {
         } catch { self.error = error.localizedDescription }
     }
     func exportSRT() {
-        guard !exportableCaptionClips.isEmpty else { error = "선택한 언어 범위에 자막이 없습니다."; return }
+        guard !exportableCaptionClips.isEmpty else { error = UIL10n.text("선택한 언어 범위에 자막이 없습니다."); return }
         let panel = NSSavePanel(); panel.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText]; panel.nameFieldStringValue = project.name + ".srt"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let cues = exportableCaptionClips.map { CaptionCue(id: $0.id, start: $0.start, duration: $0.duration, text: $0.title?.text ?? "") }
             try SRTCodec.serialize(cues).write(to: url, atomically: true, encoding: .utf8)
-            message = "SRT 저장됨 · 스타일은 프로젝트 문서에 별도로 보존됩니다."
+            message = UIL10n.text("SRT 저장됨 · 스타일은 프로젝트 문서에 별도로 보존됩니다.")
         } catch { self.error = error.localizedDescription }
     }
     /// Applies a new canvas and/or frame rate to the active sequence. Clip times are rational, so they
@@ -1036,11 +1261,11 @@ final class EditorModel: ObservableObject {
                 try await identity.validate(); try validateAsyncJob(ticket)
                 proxyURLs[original.id] = nil
                 if perform(.replaceAsset(replacement)), original.provenance != nil, replacement.provenance == nil {
-                    message = "다른 파일로 재연결됨 · 이전 소재의 라이선스 표시는 제거했습니다."
+                    message = UIL10n.text("다른 파일로 재연결됨 · 이전 소재의 라이선스 표시는 제거했습니다.")
                 }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "재연결 취소됨" } else { self.error = error.localizedDescription }
+                if Task.isCancelled { message = UIL10n.text("재연결 취소됨") } else { self.error = error.localizedDescription }
             }
         }
     }
@@ -1131,7 +1356,7 @@ extension EditorModel {
         buildTask?.cancel(); buildGeneration += 1; pendingSeek = nil
         plan = nil; player.replaceCurrentItem(with: nil); isBuilding = false
         let ticket = beginAsyncJob(.importing)
-        message = "저장된 프로젝트의 소재 연결을 확인하는 중…"
+        message = UIL10n.text("저장된 프로젝트의 소재 연결을 확인하는 중…")
         importTask = Task {
             defer { finishAsyncJob(ticket) }
             do {
@@ -1175,7 +1400,7 @@ extension EditorModel {
                 if !failures.isEmpty { error = failures.joined(separator: "\n") }
             } catch {
                 guard ownsAsyncJob(ticket), contextMatches(ticket.context) else { return }
-                if Task.isCancelled { message = "소재 연결 복구 취소 · 저장된 문서는 보존했습니다." }
+                if Task.isCancelled { message = UIL10n.text("소재 연결 복구 취소 · 저장된 문서는 보존했습니다.") }
                 else { self.error = error.localizedDescription }
                 rebuild()
             }
@@ -1285,7 +1510,7 @@ extension EditorModel {
     }
     func startPlaybackObservation(mode: PlaybackObservationMode = .transport) {
         guard !playbackObservationChangeRequiresPause(mode: mode) else {
-            error = "오디오 진단 모드를 바꾸려면 재생을 멈춘 뒤 다시 시작하세요."
+            error = UIL10n.text("오디오 진단 모드를 바꾸려면 재생을 멈춘 뒤 다시 시작하세요.")
             return
         }
         do {
@@ -1301,14 +1526,14 @@ extension EditorModel {
         pausePlayback()
         do {
             _ = try observation.finish()
-            message = "재생 진단 종료 · 기록을 로컬 파일로 저장하세요."
+            message = UIL10n.text("재생 진단 종료 · 기록을 로컬 파일로 저장하세요.")
             let panel = NSSavePanel(); panel.nameFieldStringValue = "재생-진단.json"
             guard panel.runModal() == .OK, let url = panel.url else {
-                message = "진단 저장 취소 · 기록은 보존했습니다. 타임라인 메뉴에서 다시 저장하세요."
+                message = UIL10n.text("진단 저장 취소 · 기록은 보존했습니다. 타임라인 메뉴에서 다시 저장하세요.")
                 return
             }
             try observation.saveReport(to: url); playbackObservation = nil
-            message = "재생 진단을 저장했습니다. 녹음이나 원본 영상은 포함하지 않습니다."
+            message = UIL10n.text("재생 진단을 저장했습니다. 녹음이나 원본 영상은 포함하지 않습니다.")
         } catch { self.error = error.localizedDescription }
     }
 }

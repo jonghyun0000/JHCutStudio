@@ -58,8 +58,8 @@ import CryptoKit
         let spoken = root.appendingPathComponent("known-좋아요.wav")
         let say = Process(); say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
         say.arguments = ["-v", "Yuna", "-r", "180", "-o", spoken.path, "--file-format=WAVE", "--data-format=LEF32@16000", "좋아요"]
-        try say.run(); say.waitUntilExit()
-        guard say.terminationStatus == 0 else { throw NSError(domain: "BoundaryFixture.say", code: 1) }
+        let sayStatus = try ProbeSpeech.run(say)
+        guard sayStatus == 0 else { throw NSError(domain: "BoundaryFixture.say", code: 1) }
         let speechFile = try AVAudioFile(forReading: spoken, commonFormat: .pcmFormatFloat32, interleaved: false)
         let speech = AVAudioPCMBuffer(pcmFormat: speechFile.processingFormat, frameCapacity: AVAudioFrameCount(speechFile.length))!
         try speechFile.read(into: speech)

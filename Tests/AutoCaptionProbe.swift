@@ -16,8 +16,8 @@ import ImageIO
   speech.executableURL = URL(fileURLWithPath: "/usr/bin/say")
   speech.arguments = ["-v", "Yuna", "-r", "140", "-o", source.path,
       "안녕하세요. 오늘은 공원에서 영상을 촬영하고 있습니다. 날씨가 좋아서 친구와 함께 산책을 합니다. 잠시 후에는 카페에서 따뜻한 차를 마실 예정입니다. 저녁에는 촬영한 영상을 정리하겠습니다."]
-  try speech.run(); speech.waitUntilExit()
-  guard speech.terminationStatus == 0 else { throw MediaEngineError.failed("한국어 검사 음성 생성에 실패했습니다.") }
+  let speechStatus = try ProbeSpeech.run(speech)
+  guard speechStatus == 0 else { throw MediaEngineError.failed("한국어 검사 음성 생성에 실패했습니다.") }
   let asset = try await MediaImporter.inspect(url:source)
   var project = Project(name:"한국어 자동 자막 실제 검증")
   project.sequence.width = 640; project.sequence.height = 360; project.assets = [asset]

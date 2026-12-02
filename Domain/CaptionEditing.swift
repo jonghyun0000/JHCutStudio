@@ -11,6 +11,7 @@ public enum CaptionEditing {
             let text = cue.text.trimmingCharacters(in: .whitespacesAndNewlines)
             // Whisper sometimes emits a segment that is only a quote mark or dash.
             guard text.unicodeScalars.contains(where: { CharacterSet.alphanumerics.contains($0) }) else { return [] }
+            if let split = wordSplit(cue, text: text, maxCharacters: maxCharacters, maxDuration: maxDuration) { return split }
             let units = splitSentence(text, maxCharacters: maxCharacters)
             guard units.count > 1 || cue.duration.seconds <= maxDuration else {
                 return [cue]
@@ -28,6 +29,56 @@ public enum CaptionEditing {
                 return duration > .zero ? CaptionCue(id: index == 0 ? cue.id : UUID(), start: cursor, duration: duration, text: unit) : nil
             }
         }
+    }
+
+    /// Pause between two measured words that starts a new caption.
+    public static let wordPauseBreak = 0.8
+    /// Splits a cue with measured words at word boundaries: after sentence punctuation, before a pause of
+    /// `wordPauseBreak` seconds, or when the line would pass `maxCharacters` / `maxDuration`. Each piece keeps
+    /// its own words and the words' real start times (no length-based estimate). nil when the words cannot
+    /// be located in the text, so the caller falls back to the text-only split.
+    static func wordSplit(_ cue: CaptionCue, text: String, maxCharacters: Int, maxDuration: Double) -> [CaptionCue]? {
+        guard let words = cue.words, !words.isEmpty else { return nil }
+        let source = text as NSString
+        var ranges: [NSRange] = [], cursor = 0
+        for word in words {
+            let needle = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !needle.isEmpty else { return nil }
+            let found = source.range(of: needle, options: [], range: NSRange(location: cursor, length: source.length - cursor))
+            guard found.location != NSNotFound else { return nil }
+            ranges.append(found); cursor = found.location + found.length
+        }
+        var groups: [[Int]] = [], current: [Int] = []
+        func characters(_ indices: [Int]) -> Int {
+            guard let a = indices.first, let b = indices.last else { return 0 }
+            return source.substring(with: NSRange(location: ranges[a].location, length: ranges[b].location + ranges[b].length - ranges[a].location)).count
+        }
+        for index in words.indices {
+            if let last = current.last {
+                let pause = words[index].start - words[last].end
+                let tooLong = characters(current + [index]) > maxCharacters || words[index].end - words[current[0]].start > maxDuration
+                if pause >= wordPauseBreak || tooLong { groups.append(current); current = [] }
+            }
+            current.append(index)
+            if let mark = words[index].text.trimmingCharacters(in: .whitespacesAndNewlines).last, ".!?。！？".contains(mark) { groups.append(current); current = [] }
+        }
+        if !current.isEmpty { groups.append(current) }
+        guard groups.count > 1 else {
+            var single = cue; single.text = text; return [single]
+        }
+        let cueEnd = cue.start + cue.duration
+        var pieces: [CaptionCue] = []
+        for (n, group) in groups.enumerated() {
+            let first = group[0], last = group[group.count - 1]
+            let start = n == 0 ? cue.start : max(cue.start, MediaTime(seconds: words[first].start))
+            let nextStart = n + 1 < groups.count ? max(start, MediaTime(seconds: words[groups[n + 1][0]].start)) : cueEnd
+            let end = min(cueEnd, nextStart)
+            guard end > start else { continue }
+            let range = NSRange(location: ranges[first].location, length: ranges[last].location + ranges[last].length - ranges[first].location)
+            let piece = source.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
+            pieces.append(CaptionCue(id: n == 0 ? cue.id : UUID(), start: start, duration: end - start, text: piece, words: group.map { words[$0] }))
+        }
+        return pieces.isEmpty ? nil : pieces
     }
 
     private static func splitSentence(_ text: String, maxCharacters: Int) -> [String] {
@@ -71,6 +122,7 @@ public enum CaptionEditing {
                         duration: rate.timelineDuration(for: end - begin), title: title)
             clip.captionRole = .original; clip.captionGroupID = source.id
             clip.connection = ClipConnection(parentID: source.id, sourceStart: begin, sourceDuration: end - begin, generatedText: text)
+            clip.wordTiming = CaptionWordTiming.make(words: cue.words, begin: begin.seconds, rate: rate.multiplier)
             return clip
         }
     }
@@ -90,6 +142,7 @@ public enum CaptionEditing {
         var result = first; result.captionRole = CaptionQuery.role(of: first)
         result.duration = try second.start.adding(second.duration).subtracting(first.start)
         result.title?.text = firstTitle.text + "\n" + secondTitle.text
+        result.wordTiming = CaptionWordTiming.joined(first.wordTiming, second.wordTiming, gap: try second.start.subtracting(first.start).seconds)
         result.name = "합친 자막"
         return result
     }
@@ -113,6 +166,8 @@ public struct CaptionBatchChange: Equatable, Sendable {
     public var startOffset: MediaTime?
     /// Moves the end while keeping the start (positive = later).
     public var endOffset: MediaTime?
+    /// Word-highlight colour RRGGBB; an empty string turns the highlight off.
+    public var highlightHex: String?
     public init() {}
     public var isEmpty: Bool { self == CaptionBatchChange() }
 }
@@ -144,6 +199,11 @@ public enum CaptionBatchEditing {
             if let v = change.maxLines { guard (0...20).contains(v) else { throw ProjectError("최대 줄 수는 0~20입니다.") }; style.maxLines = v }
             clip.title?.style = style
         }
+        if let value = change.highlightHex {
+            var style = clip.title?.style ?? TextStyle()
+            style.highlightHex = value.trimmingCharacters(in: .whitespaces).isEmpty ? nil : try hex(value)
+            clip.title?.style = style
+        }
         let end = try original.start.adding(original.duration)
         var start = original.start, newEnd = end
         if let offset = change.startOffset { start = try original.start.adding(offset) }
@@ -152,6 +212,11 @@ public enum CaptionBatchEditing {
         let duration = try newEnd.subtracting(start)
         guard duration >= minimumDuration else { throw ProjectError("자막 길이가 0.1초보다 짧아집니다: \(original.title?.text.prefix(20) ?? "")") }
         clip.start = start; clip.duration = duration
+        // Moving only the start trims the caption: the spoken words stay where they were.
+        if start != original.start, var timing = clip.wordTiming {
+            timing.timeOffset = (timing.timeOffset ?? 0) + (try start.subtracting(original.start)).seconds * (timing.timeScale ?? 1)
+            clip.wordTiming = timing
+        }
         return clip
     }
 }

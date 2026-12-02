@@ -59,6 +59,25 @@ import JHCutCore
    model.history = EditorHistory(project: initial)
    check("Import captions, translation and language auto-detection default on", model.autoCaptionImportedVideos && model.translateAfterTranscription && model.speechOptions.language == "auto" && model.translationTargetLanguage == "ko")
    model.importFiles(sources); try await settle(model)
+   // docs/TRANSLATION-REVISION-POLICY-2026-10-04.md (revised 2026-11-06): a cue of uncertain language is
+   // never translated from a guess; it stays a visible original while the rest translate. Whether one
+   // appears depends on how the recognizer splits this audio, so both paths must hold. Each fixture clip
+   // speaks one scheduled TTS language, and that schedule (never the recognizer's own label) confirms the
+   // cue, as a person would in the caption list.
+   let unconfirmed = model.captionsNeedingLanguageReview
+   if !unconfirmed.isEmpty {
+    let unconfirmedIDs = Set(unconfirmed.map(\.id))
+    check("Uncertain cue is held untranslated while the rest translate", model.error == nil && model.captionClips.contains { $0.captionMetadata?.translatedFrom != nil } && !model.captionClips.contains { $0.captionMetadata?.translatedFrom.map(unconfirmedIDs.contains) == true } && model.captionClips.filter { unconfirmedIDs.contains($0.id) }.allSatisfy { $0.captionHidden != true }, unconfirmed.compactMap { $0.title?.text }.joined(separator: " | ") + " · " + (model.error ?? model.message))
+    let clips = model.project.sequence.tracks.flatMap(\.clips)
+    for cue in unconfirmed {
+     let assetID = clips.first { $0.id == cue.connection?.parentID }?.assetID
+     let name = model.project.assets.first { $0.id == assetID }?.name ?? ""
+     guard let scheduled = scripts.keys.first(where: { name.hasPrefix($0 + "-speech") }) else { throw ProjectError("No scheduled language for an uncertain cue in \(name)") }
+     model.setCaptionLanguage([cue.id], to: scheduled)
+    }
+    model.error = nil
+    model.translateCaptionTracks(); try await settle(model)
+   }
    check("Import-to-caption-to-translation pipeline completes", model.error == nil && !model.captionClips.isEmpty, model.error ?? model.message)
    let originals = model.captionClips.filter { $0.captionMetadata?.translatedFrom == nil }
    let translations = model.captionClips.filter { $0.captionMetadata?.translatedFrom != nil }
@@ -86,8 +105,13 @@ import JHCutCore
    try ProjectStore.save(captioned, to: projectURL)
    let loaded = try ProjectStore.load(from: projectURL)
    check("Save/reopen retains original and translation metadata", loaded.sequence == captioned.sequence)
-   model.undo(); check("Translation undo leaves original captions", model.captionClips.count == originals.count && model.exportableCaptionClips.count == originals.count)
-   model.redo(); check("Translation redo restores document", model.project == captioned)
+   // With a held cue the translation took three Undo steps: the partial translation, the language
+   // confirmation and the translation of the rest. Without one it is a single step.
+   let translationSteps = unconfirmed.isEmpty ? 1 : 3
+   for _ in 0..<translationSteps { model.undo() }
+   check("Translation undo leaves original captions", model.captionClips.count == originals.count && model.exportableCaptionClips.count == originals.count, "\(translationSteps) Undo steps")
+   for _ in 0..<translationSteps { model.redo() }
+   check("Translation redo restores document", model.project == captioned)
    if let videoTrack = model.project.sequence.tracks.first(where: { $0.kind == .video && !$0.clips.isEmpty }), let parent = videoTrack.clips.last {
     let before = model.captionClips.filter { $0.connection?.parentID == parent.id }
     model.perform(.move(trackID: videoTrack.id, clipID: parent.id, to: parent.start + MediaTime(5,1)))

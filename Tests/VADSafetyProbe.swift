@@ -16,8 +16,8 @@ import AVFoundation
   let url = root.appendingPathComponent("speech-\(index).wav"), process = Process()
   process.executableURL = URL(fileURLWithPath: "/usr/bin/say")
   process.arguments = ["-v", "Yuna", "-r", "180", "--file-format=WAVE", "--data-format=LEF32@16000", "-o", url.path, text]
-  try process.run(); process.waitUntilExit()
-  guard process.terminationStatus == 0 else { throw AudioAnalysisError("검사 음성 생성 실패") }
+  let sayStatus = try ProbeSpeech.run(process)
+  guard sayStatus == 0 else { throw AudioAnalysisError("검사 음성 생성 실패") }
   let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
   let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!; try file.read(into: buffer)
   let raw = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))

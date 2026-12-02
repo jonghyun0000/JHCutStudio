@@ -85,6 +85,17 @@ import JHCutCore
         check("Relink progress retains both counts and individual followup", UIL10n.format("ui.relink.result", bundle: bundle, language: "en", arguments: [Int(2),Int(3)]) == "Relinked 2 of 3 originals · Relink any remaining files individually.")
         check("Missing translation key remains verbatim", UIL10n.text("unknown.key.%@.한글", bundle: bundle, language: "en") == "unknown.key.%@.한글")
         check("Unsupported explicit language uses safe fallback", UIL10n.text("저장", bundle: bundle, language: "fr") == "저장")
+        // 2026-11-08: engine error and status messages in the English UI.
+        check("An engine error is shown in English", UIL10n.message("SRT에 자막이 없습니다.", bundle: bundle, language: "en") == "The SRT file has no captions.")
+        check("A message template copies its value across", UIL10n.message("원본을 열 수 없습니다: 인터뷰 100% A.mov", bundle: bundle, language: "en") == "Cannot open the source: 인터뷰 100% A.mov")
+        check("A template with two values keeps their order", UIL10n.message("프레임 수가 예상과 다릅니다: 449 / 450", bundle: bundle, language: "en") == "The frame count differs from the expected: 449 / 450")
+        check("A template with a value inside the sentence matches", UIL10n.message("SRT 12번 구간의 시간 형식이 올바르지 않습니다.", bundle: bundle, language: "en") == "SRT block 12 has an invalid time format.")
+        check("A composed message translates part by part and keeps unknown parts as written",
+              UIL10n.message("SRT에 자막이 없습니다. · 알 수 없는 부분", bundle: bundle, language: "en") == "The SRT file has no captions. · 알 수 없는 부분")
+        check("A translated prefix keeps the rest (names) as written",
+              UIL10n.message("선택 범위의 자막 트랙 잠금을 해제하세요: 자막 1", bundle: bundle, language: "en") == "Unlock the caption tracks in the selected range: 자막 1")
+        check("The Korean UI shows messages unchanged", UIL10n.message("원본을 열 수 없습니다: A.mov", bundle: bundle, language: "ko") == "원본을 열 수 없습니다: A.mov")
+        check("Every catalog template has matching %@ counts", UIL10n.templates(bundle: bundle, language: "en").allSatisfy { $0.output.components(separatedBy: "%@").count - 1 == $0.pattern.numberOfCaptureGroups } && !UIL10n.templates(bundle: bundle, language: "en").isEmpty)
         let empty = output.appendingPathComponent("Empty.bundle")
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: false)
         try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "studio.jhcut.probe.empty." + UUID().uuidString, "CFBundlePackageType": "BNDL"], format: .xml, options: 0).write(to: empty.appendingPathComponent("Info.plist"))

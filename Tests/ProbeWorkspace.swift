@@ -48,3 +48,35 @@ enum ProbeWorkspace {
         NSError(domain: "JHCut.ProbeWorkspace", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
     }
 }
+
+/// System speech synthesis for probe fixtures, with a time limit. On 2026-11-07 one `say -o` call in
+/// the language suite hung for 19 hours at 0 % CPU and stalled a whole official run. A hung call is
+/// stopped and started again as a fresh process; a call that still fails returns its non-zero status,
+/// so the caller's own check fails the suite instead of waiting forever.
+enum ProbeSpeech {
+    /// Runs a configured `say` process (the first attempt uses it as is). Returns the last exit status.
+    static func run(_ configured: Process, timeout: TimeInterval = 120, attempts: Int = 3) throws -> Int32 {
+        var status: Int32 = -1
+        for attempt in 1...max(1, attempts) {
+            let child = attempt == 1 ? configured : Process()
+            if attempt > 1 { child.executableURL = configured.executableURL; child.arguments = configured.arguments }
+            try child.run()
+            let deadline = Date().addingTimeInterval(timeout)
+            while child.isRunning && Date() < deadline { usleep(50_000) }
+            if child.isRunning {
+                child.terminate()
+                let grace = Date().addingTimeInterval(2)
+                while child.isRunning && Date() < grace { usleep(50_000) }
+                if child.isRunning { kill(child.processIdentifier, SIGKILL) }
+                child.waitUntilExit()
+                FileHandle.standardError.write(Data("PROBE_SPEECH timeout after \(Int(timeout)) s, attempt \(attempt)/\(attempts)\n".utf8))
+                status = -1
+                continue
+            }
+            status = child.terminationStatus
+            if status == 0 { return 0 }
+            FileHandle.standardError.write(Data("PROBE_SPEECH exit \(status), attempt \(attempt)/\(attempts)\n".utf8))
+        }
+        return status
+    }
+}

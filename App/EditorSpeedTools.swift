@@ -26,9 +26,9 @@ extension EditorModel {
     /// Turns the selected clip into a speed ramp (one undo step). `rates` come from `SpeedRampPlan`.
     func applySpeedRamp(rates: [PlaybackRate], mutesAudio: Bool, label: String) {
         guard !busyDocument else { return }
-        guard let (track, clip, _) = speedToolsSelection else { error = "속도 램프는 선택한 영상 또는 오디오 클립에만 쓸 수 있습니다."; return }
-        guard !track.isLocked else { error = "잠긴 트랙의 클립은 바꿀 수 없습니다. 잠금을 해제하세요."; return }
-        guard !hasConnectedMedia(clip) else { error = "분리된 오디오가 연결돼 있어 속도 램프를 만들 수 없습니다. 오디오 연결을 해제하거나 삭제한 뒤 다시 시도하세요."; return }
+        guard let (track, clip, _) = speedToolsSelection else { error = UIL10n.text("속도 램프는 선택한 영상 또는 오디오 클립에만 쓸 수 있습니다."); return }
+        guard !track.isLocked else { error = UIL10n.text("잠긴 트랙의 클립은 바꿀 수 없습니다. 잠금을 해제하세요."); return }
+        guard !hasConnectedMedia(clip) else { error = UIL10n.text("분리된 오디오가 연결돼 있어 속도 램프를 만들 수 없습니다. 오디오 연결을 해제하거나 삭제한 뒤 다시 시도하세요."); return }
         let before = clip.duration.seconds
         if perform(.speedRamp(trackID: track.id, clipID: clip.id, rates: rates, mutesAudio: mutesAudio)) {
             message = "\(label) 적용 · \(rates.count)조각으로 나눠 조각마다 속도를 바꿨습니다 · 길이 \(String(format: "%.1f", before))초 → 약 \(String(format: "%.1f", rampLength(rates, clip: clip)))초 · ⌘Z로 되돌릴 수 있습니다."
@@ -83,7 +83,7 @@ extension EditorModel {
         let snapshot = project, baseURL = mediaBaseURL, sourceDocumentURL = documentURL, folder = generatedMediaFolder
         let length = frameRate.time(forFrame: max(1, Int64((seconds * frameRate.fps).rounded())))
         pausePlayback(); stopAudition(); error = nil
-        productivityBusy = true; productivityStatus = "정지 화면 만드는 중…"
+        productivityBusy = true; productivityStatus = UIL10n.text("정지 화면 만드는 중…")
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
             defer { finishAsyncJob(ticket) }
@@ -121,8 +121,8 @@ extension EditorModel {
             } catch {
                 if let written { GeneratedMediaRegistry.discard(written) }
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "정지 화면 만들기 취소됨 · 프로젝트는 바뀌지 않았습니다." }
-                else { self.error = error.localizedDescription; message = "정지 화면을 만들지 못했습니다 · 프로젝트는 바뀌지 않았습니다." }
+                if Task.isCancelled { message = UIL10n.text("정지 화면 만들기 취소됨 · 프로젝트는 바뀌지 않았습니다.") }
+                else { self.error = error.localizedDescription; message = UIL10n.text("정지 화면을 만들지 못했습니다 · 프로젝트는 바뀌지 않았습니다.") }
             }
         }
     }
@@ -166,7 +166,7 @@ extension EditorModel {
         guard let (track, clip, asset) = speedToolsSelection else { return }
         let snapshot = project, url = asset.resolvedURL(relativeTo: mediaBaseURL), folder = generatedMediaFolder
         pausePlayback(); stopAudition(); error = nil
-        productivityBusy = true; productivityStatus = "거꾸로 사본 만드는 중 · 0%"
+        productivityBusy = true; productivityStatus = UIL10n.text("거꾸로 사본 만드는 중 · 0%")
         let begun = Date()
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
@@ -175,6 +175,7 @@ extension EditorModel {
             do {
                 try validateAsyncJob(ticket)
                 let identity = try await EditorSourceIdentity.capture(url)
+                guard await !PersonCutoutRenderer.hasAlpha(url) else { throw ProjectError(UIL10n.text("배경을 제거한 사본은 거꾸로 만들 수 없습니다. 원본을 거꾸로 만든 뒤 배경을 제거하세요.")) }
                 let progress: @Sendable (Double) -> Void = { [weak self] fraction in
                     Task { @MainActor in self?.acceptProductivityProgress("거꾸로 사본 만드는 중 · \(Int(fraction * 100))%", ticket: ticket) }
                 }
@@ -221,8 +222,8 @@ extension EditorModel {
             } catch {
                 GeneratedMediaRegistry.discard(destination)
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled || error is CancellationError { message = "거꾸로 사본 만들기 취소됨 · 프로젝트와 파일은 바뀌지 않았습니다." }
-                else { self.error = error.localizedDescription; message = "거꾸로 사본을 만들지 못했습니다 · 프로젝트는 바뀌지 않았습니다." }
+                if Task.isCancelled || error is CancellationError { message = UIL10n.text("거꾸로 사본 만들기 취소됨 · 프로젝트와 파일은 바뀌지 않았습니다.") }
+                else { self.error = error.localizedDescription; message = UIL10n.text("거꾸로 사본을 만들지 못했습니다 · 프로젝트는 바뀌지 않았습니다.") }
             }
             if ownsAsyncJob(ticket) { productivityStatus = message }
         }

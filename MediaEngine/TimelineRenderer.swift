@@ -31,6 +31,9 @@ public final class RenderPlan: @unchecked Sendable {
 }
 
 public enum TimelineRenderer {
+    /// Tests only: the compositor class for plans built afterwards. The app never sets it. It lets a
+    /// probe hold back a frame inside the real export path to prove stall recovery and Cancel.
+    static var compositorOverride: AVVideoCompositing.Type?
     /// One build owns these descriptors. Original/proxy AVURLAsset instances stay distinct,
     /// and no track metadata survives into a later build after a file has changed.
     private struct VideoProperties {
@@ -256,6 +259,7 @@ public enum TimelineRenderer {
                         if let animation = clip.titleAnimation, animation.inKind == .typewriter || animation.outKind == .typewriter {
                             titleLayer.titleBounds = try CaptionLayout.bounds(of: title, width: Int(canvas.width), height: Int(canvas.height))
                         }
+                        titleLayer.wordHighlighter = TitleWordHighlighter(clip: clip, canvas: canvas)
                         layers.append(titleLayer)
                         continue
                     }
@@ -387,7 +391,7 @@ public enum TimelineRenderer {
                 let active = layers.filter { $0.clip.start.cmTime <= start && ($0.clip.start + $0.clip.duration).cmTime > start }
                 return TimelineInstruction(range: CMTimeRange(start: start, end: end), layers: active, carrier: carrierTrack.trackID, canvas: canvas, transparentBackground: transparentBackground)
             }
-            videoComposition.customVideoCompositorClass = TimelineCompositor.self
+            videoComposition.customVideoCompositorClass = compositorOverride ?? TimelineCompositor.self
             videoComposition.renderSize = canvas
             videoComposition.frameDuration = frameDuration
             videoComposition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2

@@ -100,6 +100,24 @@ enum StyledTitleRasterizer {
         }
         return attributes
     }
+    /// True when a line break at UTF-16 offset `index` would fall inside a word that contains Hangul.
+    static func splitsKoreanWord(_ text: NSString, at index: Int) -> Bool {
+        guard index > 0, index < text.length else { return false }
+        func hangul(_ c: unichar) -> Bool { (0xAC00...0xD7A3).contains(c) || (0x1100...0x11FF).contains(c) || (0x3130...0x318F).contains(c) }
+        func space(_ c: unichar) -> Bool { UnicodeScalar(c).map { CharacterSet.whitespacesAndNewlines.contains($0) } ?? false }
+        let a = text.character(at: index - 1), b = text.character(at: index)
+        return !space(a) && !space(b) && (hangul(a) || hangul(b))
+    }
+    /// The last space strictly after `start` and before `end`, so the line keeps at least one word.
+    static func lastSpace(in text: NSString, after start: Int, before end: Int) -> Int? {
+        var index = end - 1
+        while index > start {
+            let c = text.character(at: index)
+            if c == 0x20 || c == 0x3000 || c == 0x09 { return index }
+            index -= 1
+        }
+        return nil
+    }
     static func layout(title: Title, width: CGFloat) -> [Line] {
         let style = self.style(for: title)
         let string = NSAttributedString(string: title.text, attributes: attributes(title: title, style: style))
@@ -126,6 +144,12 @@ enum StyledTitleRasterizer {
                       previous.location > start else { break }
                 end = previous.location
             }
+            // Korean is set word by word (keep-all). Core Text allows a break between any two Hangul
+            // syllables, which split “되는” as “되 / 는” in a real caption. Move such a break back to
+            // the last space on the line; only a word longer than the whole line is still split.
+            if end < string.length, splitsKoreanWord(source, at: end), let space = lastSpace(in: source, after: start, before: end) {
+                end = space + 1
+            }
             let range = CFRange(location: start, length: end - start)
             let line = CTTypesetterCreateLine(typesetter, range)
             lines.append(Line(line: line, fillLine: CTTypesetterCreateLine(fillTypesetter, range), range: range, width: CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))))
@@ -133,13 +157,29 @@ enum StyledTitleRasterizer {
         }
         return lines
     }
-    static func image(title: Title, size: CGSize, style: TextStyle) throws -> CIImage {
+    /// Same layout as the plain title; only the colour of `range` changes, so the highlighted word never moves.
+    static func highlighted(_ lines: [Line], title: Title, style: TextStyle, range: NSRange, hex: String) -> [Line] {
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let key = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
+        let full = NSMutableAttributedString(string: title.text, attributes: attributes(title: title, style: style))
+        let fill = NSMutableAttributedString(string: title.text, attributes: attributes(title: title, style: style, includeStroke: false))
+        full.addAttribute(key, value: color(hex, alpha: 1, space: space), range: range)
+        fill.addAttribute(key, value: color(hex, alpha: 1, space: space), range: range)
+        let typesetter = CTTypesetterCreateWithAttributedString(full), fillTypesetter = CTTypesetterCreateWithAttributedString(fill)
+        return lines.map { Line(line: CTTypesetterCreateLine(typesetter, $0.range), fillLine: CTTypesetterCreateLine(fillTypesetter, $0.range), range: $0.range, width: $0.width) }
+    }
+    static func image(title: Title, size: CGSize, style: TextStyle, highlight: NSRange? = nil) throws -> CIImage {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
             throw MediaEngineError.failed("스타일 제목 버퍼를 만들 수 없습니다.")
         }
         let plan = plan(title: title, size: size, style: style)
+        var lines = plan.lines
+        if let highlight, let hex = style.highlightHex, highlight.location >= 0, highlight.length > 0,
+           highlight.location + highlight.length <= (title.text as NSString).length {
+            lines = highlighted(plan.lines, title: title, style: style, range: highlight, hex: hex)
+        }
         let textRect = plan.textRect
         if style.backgroundOpacity > 0 {
             let box = textRect.insetBy(dx: -style.padding, dy: -style.padding)
@@ -149,7 +189,7 @@ enum StyledTitleRasterizer {
         }
         context.textMatrix = .identity
         if style.shadow { context.setShadow(offset: CGSize(width: 0, height: -3), blur: 7, color: CGColor(gray: 0, alpha: 0.9)) }
-        for (index, entry) in plan.lines.enumerated() {
+        for (index, entry) in lines.enumerated() {
             let x = plan.positions[index].x, y = plan.positions[index].y
             context.textPosition = CGPoint(x: x, y: y)
             CTLineDraw(entry.line, context)
