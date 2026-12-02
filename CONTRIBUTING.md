@@ -59,6 +59,12 @@ The public checks use generated inputs. Actual app interaction, human review of 
 
 The runner builds the current app/Core and creates a fresh `Artifacts/Runs/<run-id>/` directory. Inspect `verification-index.json`, including the build result, each suite's exit code and the final status. Zero reported assertions, a compiler failure, a nonzero exit code or an interrupted run is not a pass. The `--core-only` option omits the full app build and cannot prove app acceptance.
 
+After the word-transcript-editor suite passes, run this command with the new run directory. It downloads the build 14 Six Words ZIP, verifies its SHA-256, opens the relocated project, and decodes the MP4 exported by the editor queue. The source example and its media stay untouched.
+
+```sh
+bash Scripts/verify-release-sample.sh "Artifacts/Runs/<run-id>/Build/WordTranscriptEditorProbe"
+```
+
 Select additional suites from `Scripts/verification-run.py` for the changed behavior. Pixel, storage, timing and UI assertions cover different properties; describe what you actually checked. Use meaningful regressions for defects, including cancellation, Undo/Redo and save/reopen where relevant. Do not relax a gate to make a failing change pass.
 
 The full suite includes private media, model, language-pack and long-running dependencies. `real-accuracy`, `production-scenarios` and other real-video probes are not ready-to-run public CI jobs. Private filenames and time ranges describe a local evaluation dataset; arbitrary replacement footage does not reproduce the same evaluation. Generated-fixture tests do not establish real speech accuracy or native UI acceptance.

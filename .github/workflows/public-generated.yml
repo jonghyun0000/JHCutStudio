@@ -67,6 +67,14 @@ jobs:
           # No --core-only, real-video suites, --transcribe, model or pack install.
           python3 -B Scripts/verification-run.py --suites domain compatibility productivity ui-localization silence-removal room-tone-silence transcript-editing word-transcript-editor translation-freshness shorts-candidates export-recovery
 
+      - name: Export the downloaded Six Words release sample
+        run: |
+          set -euo pipefail
+          probes=(Artifacts/Runs/*/Build/WordTranscriptEditorProbe)
+          test "${#probes[@]}" -eq 1
+          test -x "${probes[0]}"
+          bash Scripts/verify-release-sample.sh "${probes[0]}"
+
       - name: Check app bundle legal files and absent speech model
         run: |
           set -euo pipefail

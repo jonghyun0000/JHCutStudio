@@ -12,6 +12,6 @@ if [[ ! -d "$sdk" ]]; then sdk="$(xcrun --show-sdk-path)"; fi
   -I "$build_dir" -L "$build_dir" -lJHCutCore -Xlinker -rpath -Xlinker @executable_path \
   App/EditorModel.swift App/EditorProductivity.swift App/EditorWorkflow.swift App/EditorQuality.swift \
   App/EditorTransitions.swift App/EditorSpeedTools.swift App/EditorGeneratedMedia.swift App/ChromaColorConversion.swift \
-  App/EditorTranscriptEditing.swift Tests/ProbeWorkspace.swift Tests/AIEditingFixtures.swift Tests/WordTranscriptEditorProbe.swift \
+  App/EditorTranscriptEditing.swift Validation/Fixtures.swift Validation/MediaInspection.swift Tests/ProbeWorkspace.swift Tests/AIEditingFixtures.swift Tests/WordTranscriptEditorProbe.swift \
   -o "$build_dir/WordTranscriptEditorProbe"
 exec "$build_dir/WordTranscriptEditorProbe" "${1:-Artifacts/WordTranscriptEditorProbe}"
