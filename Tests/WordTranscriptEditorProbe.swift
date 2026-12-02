@@ -15,32 +15,21 @@ import JHCutCore
             print("\(ok ? "PASS" : "FAIL") \(name) \(detail)")
             results.append(["test": name, "status": ok ? "passed" : "failed", "detail": detail])
         }
-        let movie = root.appendingPathComponent("coded-source.mov")
-        try await AIEditingFixtures.makeCodedMovie(movie, seconds: 6)
-        let originalHash = try await FileIdentity.sha256(movie)
-        let asset = try await MediaImporter.inspect(url: movie)
-        let parent = Clip(name: "Time-coded source", assetID: asset.id, duration: MediaTime(6, 1))
         let words = ["one", "two", "three", "four", "five", "six"]
-        var style = Title(text: "", fontSize: 15, x: 0.5, y: 0.7, style: TextStyle())
-        style.style?.highlightHex = "FFE55B"
-        let cue = CaptionCue(start: .zero, duration: parent.duration, text: words.joined(separator: " "))
-        var caption = CaptionEditing.automaticClips(cues: [cue], source: parent, style: style)[0]
-        caption.captionMetadata = CaptionMetadata(language: "en", originalLanguage: "en", originalText: cue.text, generatedText: cue.text)
-        caption.wordTiming = CaptionWordTiming(words: words.enumerated().map { CaptionWord(text: $1, start: Double($0), end: Double($0 + 1)) })
-        var translation = try CaptionTranslationEditing.translated(caption, text: "하나 둘 셋 넷 다섯 여섯", sourceLanguage: "en", targetLanguage: "ko", bilingual: false)
-        translation.captionMetadata?.translationRevision = CaptionTranslationTracking.revision(for: caption, language: "en", recipe: String(repeating: "a", count: 64))
-        var project = Project(name: "Word edit fixture")
-        project.assets = [asset]
-        project.sequence.width = 320
-        project.sequence.height = 180
-        project.sequence.tracks[0].clips = [parent]
-        project.sequence.tracks[2].clips = [caption]
-        project.sequence.tracks.append(Track(name: "Translation", kind: .title, clips: [translation]))
-        let original = root.appendingPathComponent("Word timing sample.jhcut")
-        try ProjectStore.save(project, to: original)
+        let releasedProject = CommandLine.arguments.dropFirst(2).first
+        let original: URL
+        if let releasedProject {
+            original = URL(fileURLWithPath: releasedProject).standardizedFileURL
+        } else {
+            original = try await makeTranslationFixture(in: root, words: words)
+        }
+        let movie = original.deletingLastPathComponent().appendingPathComponent("coded-source.mov")
+        let originalHash = try await FileIdentity.sha256(movie)
+        let documentHash = try await FileIdentity.sha256(original)
 
         let model = EditorModel(recoveryStore: RecoveryStore(directory: root.appendingPathComponent("recovery")),
                                 exportHistoryURL: root.appendingPathComponent("journal.json"))
+        model.reportsDirectory = root.appendingPathComponent("reports")
         model.backupRoot = root.appendingPathComponent("backups")
         model.generatedMediaRoot = root.appendingPathComponent("generated")
         model.load(original)
@@ -53,6 +42,9 @@ import JHCutCore
         }
         try await settle()
         let baseline = model.project
+        check("The sample opens with its own media and a playable six-second timeline", model.documentURL == original &&
+              model.plan != nil && baseline.sequence.duration == MediaTime(6, 1) && baseline.assets.count == 1 &&
+              URL(fileURLWithPath: baseline.assets[0].path).resolvingSymlinksInPath() == movie.resolvingSymlinksInPath())
         let available = TranscriptEditing.words(in: baseline)
         guard available.map(\.text) == words else { throw ProjectError("Missing or misordered measured words") }
         let ids = Set(available[2...3].map(\.id))
@@ -72,11 +64,16 @@ import JHCutCore
         let originals = CaptionQuery.entries(in: edited.sequence, role: .original).map(\.clip).sorted { $0.start < $1.start }
         let translations = CaptionQuery.entries(in: edited.sequence, role: .translation).map(\.clip)
         check("Fragments retain exact words and measured highlight bounds", originals.compactMap { $0.title?.text } == ["one two","five six"] && TranscriptEditing.words(in: edited).map(\.text) == ["one","two","five","six"] && TranscriptEditing.words(in: edited).map { $0.start.seconds } == [0,1,2,3])
-        check("Linked translation fragments require review", translations.count == originals.count && translations.allSatisfy { translated in
-            guard let source = CaptionTranslationTracking.source(for: translated, in: edited.sequence) else { return false }
-            return translated.captionHidden == true && source.start == translated.start && source.duration == translated.duration &&
-                CaptionTranslationTracking.automaticState(of: translated, source: source, language: "en", recipe: nil) != .current
-        })
+        if releasedProject != nil {
+            check("The released original-only example produces no translation track", translations.isEmpty &&
+                  CaptionQuery.entries(in: baseline.sequence, role: .translation).isEmpty)
+        } else {
+            check("Linked translation fragments require review", translations.count == originals.count && translations.allSatisfy { translated in
+                guard let source = CaptionTranslationTracking.source(for: translated, in: edited.sequence) else { return false }
+                return translated.captionHidden == true && source.start == translated.start && source.duration == translated.duration &&
+                    CaptionTranslationTracking.automaticState(of: translated, source: source, language: "en", recipe: nil) != .current
+            })
+        }
         model.undo()
         check("One Undo restores source, captions, translations and their word timing", model.project == baseline && !model.history.canUndo)
         model.redo()
@@ -90,8 +87,14 @@ import JHCutCore
         func exportAndCheck(_ name: String, expectedDuration: Double, sourceAt: (Double) -> Double) async throws {
             let reopened = model.project
             let output = root.appendingPathComponent(name + ".mp4")
-            let plan = try await TimelineRenderer.build(project: reopened, documentURL: model.documentURL)
-            try await ExportJob(videoBitRate: 4_000_000).export(plan: plan, to: output) { _ in }
+            try model.enqueueExport(QueuedExport(project: reopened, baseURL: model.mediaBaseURL, url: output,
+                                               codec: .h264, bitRate: 4_000_000, captionScope: model.currentCaptionScope))
+            await model.exportTask?.value
+            let decoded = try await MediaInspection.decode(output)
+            check("\(name) decodes every H.264 frame and AAC audio", decoded.frameCount == Int(expectedDuration * 30) &&
+                  decoded.monotonic && abs(decoded.videoEndSeconds - expectedDuration) < 0.002 &&
+                  decoded.width == 320 && decoded.height == 180 && decoded.videoCodec == "avc1" &&
+                  ["aac ", "mp4a"].contains(decoded.audioCodec), "frames=\(decoded.frameCount) end=\(decoded.videoEndSeconds)")
             let result = try await MediaImporter.inspect(url: output)
             let pcm = try await AIEditingFixtures.pcm(output)
             let out = AVURLAsset(url: output), input = AVURLAsset(url: movie)
@@ -118,10 +121,36 @@ import JHCutCore
         try await settle()
         try await exportAndCheck("Kept phrase", expectedDuration: 2) { $0 + 2 }
         let afterHash = try await FileIdentity.sha256(movie)
-        check("Original media remains byte-identical", originalHash == afterHash)
+        let afterDocumentHash = try await FileIdentity.sha256(original)
+        check("Original media and example document remain byte-identical", originalHash == afterHash && documentHash == afterDocumentHash)
         try JSONSerialization.data(withJSONObject: results, options: [.prettyPrinted, .sortedKeys]).write(to: root.appendingPathComponent("checks.json"))
         let failures = results.filter { $0["status"] != "passed" }.count
         print("WORD_TRANSCRIPT_EDITOR_RESULT checks=\(results.count) failures=\(failures)")
         if failures > 0 { exit(1) }
+    }
+
+    @MainActor private static func makeTranslationFixture(in root: URL, words: [String]) async throws -> URL {
+        let movie = root.appendingPathComponent("coded-source.mov")
+        try await AIEditingFixtures.makeCodedMovie(movie, seconds: 6)
+        let asset = try await MediaImporter.inspect(url: movie)
+        let parent = Clip(name: "Time-coded source", assetID: asset.id, duration: MediaTime(6, 1))
+        var style = Title(text: "", fontSize: 15, x: 0.5, y: 0.7, style: TextStyle())
+        style.style?.highlightHex = "FFE55B"
+        let cue = CaptionCue(start: .zero, duration: parent.duration, text: words.joined(separator: " "))
+        var caption = CaptionEditing.automaticClips(cues: [cue], source: parent, style: style)[0]
+        caption.captionMetadata = CaptionMetadata(language: "en", originalLanguage: "en", originalText: cue.text, generatedText: cue.text)
+        caption.wordTiming = CaptionWordTiming(words: words.enumerated().map { CaptionWord(text: $1, start: Double($0), end: Double($0 + 1)) })
+        var translation = try CaptionTranslationEditing.translated(caption, text: "하나 둘 셋 넷 다섯 여섯", sourceLanguage: "en", targetLanguage: "ko", bilingual: false)
+        translation.captionMetadata?.translationRevision = CaptionTranslationTracking.revision(for: caption, language: "en", recipe: String(repeating: "a", count: 64))
+        var project = Project(name: "Word edit fixture")
+        project.assets = [asset]
+        project.sequence.width = 320
+        project.sequence.height = 180
+        project.sequence.tracks[0].clips = [parent]
+        project.sequence.tracks[2].clips = [caption]
+        project.sequence.tracks.append(Track(name: "Translation", kind: .title, clips: [translation]))
+        let original = root.appendingPathComponent("Word timing sample.jhcut")
+        try ProjectStore.save(project, to: original)
+        return original
     }
 }
