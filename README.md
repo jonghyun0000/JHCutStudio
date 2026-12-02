@@ -16,6 +16,8 @@ Edit a multitrack timeline, create Korean, Japanese and English subtitle workflo
 
 [Watch the 54-second editing walkthrough (MP4)](docs/media/editing-walkthrough.mp4). The video shows the public Vertical Story project in the build 11 development app. Watch playback stop on a frame, then follow a title edit, Undo and Redo, and the Command-K transcript panel.
 
+[Try word editing with the six-second offline sample.](Examples/WordEditing/README.md#try-the-edit)
+
 ## Actual app screenshots
 
 ![Korean editor with the generated Vertical Story sample](docs/images/editor-ko.jpg)

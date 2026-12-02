@@ -10,6 +10,8 @@ Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하�
 
 공개 세로 샘플을 빌드 11에서 재생하고, 한 프레임에 멈춘 뒤 제목을 추가합니다. 실행취소·재실행과 ⌘K에서 대본을 여는 장면을 담았습니다. [실제 앱 조작 영상 보기](docs/media/editing-walkthrough.mp4)
 
+[6초 오프라인 샘플로 단어 편집을 체험하세요.](Examples/WordEditing/README.md#단어-편집해-보기)
+
 ## 실제 앱 화면
 
 ![생성 Vertical Story 샘플을 연 한국어 편집기](docs/images/editor-ko.jpg)

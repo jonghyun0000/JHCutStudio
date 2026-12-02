@@ -1,0 +1,200 @@
+{
+  "assets": [
+    {
+      "codec": "avc1",
+      "colorInfo": "ITU_R_709_2 / ITU_R_709_2 / ITU_R_709_2",
+      "duration": {
+        "timescale": 1,
+        "value": 6
+      },
+      "hasAudio": true,
+      "height": 180,
+      "id": "13D33C03-5697-5755-AAFF-BAF4B6DCD04D",
+      "kind": "video",
+      "name": "coded-source.mov",
+      "path": "coded-source.mov",
+      "relativePath": "coded-source.mov",
+      "supported": true,
+      "width": 320
+    }
+  ],
+  "id": "CA8312A5-F4C5-5C13-82E9-3E9F36099F41",
+  "name": "Six words",
+  "schemaVersion": 1,
+  "sequence": {
+    "colorSpace": "Rec.709",
+    "frameRate": {
+      "denominator": 1,
+      "numerator": 30
+    },
+    "height": 180,
+    "id": "420B8611-726B-5A5C-9F32-41382F5329EC",
+    "name": "Word edit",
+    "tracks": [
+      {
+        "clips": [
+          {
+            "assetID": "13D33C03-5697-5755-AAFF-BAF4B6DCD04D",
+            "duration": {
+              "timescale": 1,
+              "value": 6
+            },
+            "id": "35CA9236-190C-5A08-9BFF-EFD69EB6AF1B",
+            "name": "Time-coded source",
+            "sourceStart": {
+              "timescale": 1,
+              "value": 0
+            },
+            "start": {
+              "timescale": 1,
+              "value": 0
+            },
+            "transform": {
+              "fill": false,
+              "opacity": 1,
+              "rotation": 0,
+              "scale": 1,
+              "x": 0,
+              "y": 0
+            },
+            "volume": 1
+          }
+        ],
+        "id": "F5FC64DD-6474-599C-9801-FD377D6FAD08",
+        "isHidden": false,
+        "isLocked": false,
+        "isMuted": false,
+        "kind": "video",
+        "name": "메인 영상"
+      },
+      {
+        "clips": [],
+        "id": "C5D2FB48-8CE6-5D40-8BAF-601A419A8FD1",
+        "isHidden": false,
+        "isLocked": false,
+        "isMuted": false,
+        "kind": "overlay",
+        "name": "오버레이"
+      },
+      {
+        "clips": [
+          {
+            "captionGroupID": "35CA9236-190C-5A08-9BFF-EFD69EB6AF1B",
+            "captionMetadata": {
+              "generatedText": "one two three four five six",
+              "language": "en",
+              "originalLanguage": "en",
+              "originalText": "one two three four five six"
+            },
+            "captionRole": "original",
+            "connection": {
+              "generatedText": "one two three four five six",
+              "parentID": "35CA9236-190C-5A08-9BFF-EFD69EB6AF1B",
+              "sourceDuration": {
+                "timescale": 1,
+                "value": 6
+              },
+              "sourceStart": {
+                "timescale": 1,
+                "value": 0
+              }
+            },
+            "duration": {
+              "timescale": 1,
+              "value": 6
+            },
+            "id": "848F2DF3-3EA2-5960-A5F7-42F44698E102",
+            "name": "Manual caption",
+            "sourceStart": {
+              "timescale": 1,
+              "value": 0
+            },
+            "start": {
+              "timescale": 1,
+              "value": 0
+            },
+            "title": {
+              "colorHex": "FFFFFF",
+              "fontName": "AppleSDGothicNeo-Bold",
+              "fontSize": 15,
+              "style": {
+                "alignment": "center",
+                "backgroundHex": "000000",
+                "backgroundOpacity": 0.75,
+                "highlightHex": "FFE55B",
+                "lineSpacing": 8,
+                "maxLines": 0,
+                "padding": 20,
+                "shadow": true,
+                "strokeHex": "000000",
+                "strokeWidth": 0
+              },
+              "text": "one two three four five six",
+              "x": 0.5,
+              "y": 0.7
+            },
+            "transform": {
+              "fill": false,
+              "opacity": 1,
+              "rotation": 0,
+              "scale": 1,
+              "x": 0,
+              "y": 0
+            },
+            "volume": 1,
+            "wordTiming": {
+              "words": [
+                {
+                  "end": 1,
+                  "start": 0,
+                  "text": "one"
+                },
+                {
+                  "end": 2,
+                  "start": 1,
+                  "text": "two"
+                },
+                {
+                  "end": 3,
+                  "start": 2,
+                  "text": "three"
+                },
+                {
+                  "end": 4,
+                  "start": 3,
+                  "text": "four"
+                },
+                {
+                  "end": 5,
+                  "start": 4,
+                  "text": "five"
+                },
+                {
+                  "end": 6,
+                  "start": 5,
+                  "text": "six"
+                }
+              ]
+            }
+          }
+        ],
+        "id": "FB0CB398-169E-5DB7-8CD8-06B18521AABE",
+        "isHidden": false,
+        "isLocked": false,
+        "isMuted": false,
+        "kind": "title",
+        "name": "제목 · 자막"
+      },
+      {
+        "clips": [],
+        "id": "5A341553-9C7B-5959-988D-2252FF5A2DA7",
+        "isHidden": false,
+        "isLocked": false,
+        "isMuted": false,
+        "kind": "audio",
+        "name": "오디오"
+      }
+    ],
+    "width": 320
+  }
+}
