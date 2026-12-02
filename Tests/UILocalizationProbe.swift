@@ -85,6 +85,30 @@ import JHCutCore
         check("Relink progress retains both counts and individual followup", UIL10n.format("ui.relink.result", bundle: bundle, language: "en", arguments: [Int(2),Int(3)]) == "Relinked 2 of 3 originals · Relink any remaining files individually.")
         check("Missing translation key remains verbatim", UIL10n.text("unknown.key.%@.한글", bundle: bundle, language: "en") == "unknown.key.%@.한글")
         check("Unsupported explicit language uses safe fallback", UIL10n.text("저장", bundle: bundle, language: "fr") == "저장")
+        let support = output.appendingPathComponent("설정 · 100% %@")
+        var setup = StartupDiagnostics.Environment(bundleURL: fixture, infoDictionary: [:],
+            supportDirectory: support, whisper: WhisperConfiguration(runtimeURL: URL(fileURLWithPath: "/usr/bin/true"),
+                modelURL: output.appendingPathComponent("missing-model.bin")),
+            systemVersion: .init(majorVersion: 26, minorVersion: 0, patchVersion: 0),
+            freeBytes: 20_000_000_000, translationPairs: ["한국어→일본어", "영어→한국어"])
+        let report = StartupDiagnostics.run(setup)
+        let rows = report.items.map { UIL10n.installationItem($0, bundle: bundle, language: "en") }
+        let modelAdvice = rows.first { $0.id == "model" }?.advice ?? ""
+        let megabytes = setup.whisper.modelSpec.byteCount / 1_000_000
+        check("Missing-model guidance shows the measured size and permits editing and export",
+              modelAdvice.contains("about \(megabytes) MB") && modelAdvice.contains("edit and export without the model"))
+        check("Settings folder is literal, installed language pairs and available storage are translated",
+              rows.first { $0.id == "support" }?.advice == support.path &&
+              rows.first { $0.id == "translation" }?.advice == "Korean → Japanese, English → Korean" &&
+              rows.first { $0.id == "disk" }?.advice == "20 GB available")
+        check("Switching installation checks to Korean restores every original field",
+              report.items.map { UIL10n.installationItem($0, bundle: bundle, language: "ko") } == report.items)
+        setup.freeBytes = 123_000_000
+        setup.supportDirectory = fixture.appendingPathComponent("Info.plist")
+        let warnings = StartupDiagnostics.run(setup).items.map { UIL10n.installationItem($0, bundle: bundle, language: "en") }
+        check("Low storage and an unwritable support folder give actionable English guidance",
+              warnings.first { $0.id == "disk" }?.title == "Low storage space (123 MB)" &&
+              warnings.first { $0.id == "support" }?.advice.hasPrefix("Check permissions for the folder " + setup.supportDirectory.path) == true)
         // 2026-11-08: engine error and status messages in the English UI.
         check("An engine error is shown in English", UIL10n.message("SRT에 자막이 없습니다.", bundle: bundle, language: "en") == "The SRT file has no captions.")
         check("A message template copies its value across", UIL10n.message("원본을 열 수 없습니다: 인터뷰 100% A.mov", bundle: bundle, language: "en") == "Cannot open the source: 인터뷰 100% A.mov")

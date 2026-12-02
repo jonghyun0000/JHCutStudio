@@ -197,6 +197,25 @@ enum UIL10n {
             line.components(separatedBy: " · ").map(translated).joined(separator: " · ")
         }.joined(separator: "\n")
     }
+    /// Localize the generated installation report while preserving literal model names and paths.
+    static func installationItem(_ item: DiagnosticItem, bundle: Bundle = .main, language: String? = nil) -> DiagnosticItem {
+        let code = language ?? self.language()
+        guard code != "ko" else { return item }
+        var display = item
+        display.title = message(item.title, bundle: bundle, language: code)
+        switch (item.id, item.level) {
+        case ("model", .ok), ("support", .ok):
+            break
+        case ("translation", .ok):
+            display.advice = item.advice.components(separatedBy: ", ").map { pair in
+                pair.components(separatedBy: "→").map { text($0, bundle: bundle, language: code) }.joined(separator: " → ")
+            }.joined(separator: ", ")
+        default:
+            display.advice = message(item.advice, bundle: bundle, language: code)
+        }
+        return display
+    }
+
     /// Export history stores the Korean diagnostic. Localize its generated fields only.
     static func exportStatus(_ raw: String, bundle: Bundle = .main, language: String? = nil) -> String {
         let code = language ?? self.language()

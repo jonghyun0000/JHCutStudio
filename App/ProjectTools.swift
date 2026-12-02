@@ -348,11 +348,11 @@ struct DiagnosticRow: View {
     @Environment(\.locale) private var uiLocale
     let item: DiagnosticItem
     var body: some View {
-        let _ = uiLocale.identifier // Refresh dynamic display strings without recreating editor state.
+        let display = UIL10n.installationItem(item, language: uiLocale.language.languageCode?.identifier)
         VStack(alignment: .leading, spacing: 2) {
-            Text(symbol + " " + UIL10n.text(item.title)).font(JH.Font.micro.weight(.semibold))
+            Text(symbol + " " + display.title).font(JH.Font.micro.weight(.semibold))
                 .foregroundStyle(item.level == .error ? JH.Palette.warning : item.level == .warning ? JH.Palette.warning : Color.primary)
-            Text(UIL10n.text(item.advice)).font(JH.Font.micro).foregroundStyle(.secondary).lineLimit(4)
+            Text(display.advice).font(JH.Font.micro).foregroundStyle(.secondary).lineLimit(4)
         }
     }
     private var symbol: String { switch item.level { case .ok: return "✓"; case .info: return "ⓘ"; case .warning: return "!"; case .error: return "✕" } }

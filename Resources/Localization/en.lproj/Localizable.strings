@@ -382,6 +382,11 @@
 "자막 번역은 macOS 26 이상에서 동작합니다. 자동 자막과 편집·출력은 그대로 사용할 수 있습니다." = "Caption translation requires macOS 26 or later. Automatic captions, editing, and export remain available.";
 "설정·체크포인트 폴더에 쓸 수 있음" = "Settings and Checkpoint Folder Is Writable";
 "설정 폴더에 쓸 수 없습니다" = "Settings Folder Is Not Writable";
+"JH CUT Studio 설치 점검" = "JH CUT Studio Installation Check";
+"자막 패널의 ‘Whisper 모델 설치…’를 눌러 출처·용량·해시를 확인하고 동의하면 설치됩니다(약 %@MB). 설치 전에도 편집·출력은 사용할 수 있습니다." = "In the Captions panel, choose “Install Whisper Model…” to review the source, size, and checksum before installing (about %@ MB). You can edit and export without the model.";
+"저장 공간이 부족합니다 (%@MB)" = "Low storage space (%@ MB)";
+"%@GB 사용 가능" = "%@ GB available";
+"%@ 폴더의 권한을 확인하세요. 체크포인트·보고서·모델을 저장할 수 없습니다. (%@)" = "Check permissions for the folder %@. Checkpoints, reports, and models cannot be saved. (%@)";
 "저장 공간" = "Storage Space";
 "출력과 음성 인식 임시 파일에 최소 2GB 이상이 필요합니다. 공간을 확보한 뒤 출력하세요." = "Export and speech-recognition temporary files require at least 2 GB of free space. Free up space before exporting.";
 "ui.project.canvas.preset" = "%@ · %ld×%ld";
