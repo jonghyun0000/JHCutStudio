@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 0.8.0 build 12 · development
+
+- Fixed a subtitle that could appear twice when fast recognition joined speech across a gap. If a line spans two or more joined pieces, the editor uses the original audio's speech evidence to place it. Genuine spoken repetitions remain editable. Starting a new transcription uses the revised timing policy.
+
 ## 0.8.0 build 11 · development preview
 
 - Review silence candidates on the timeline, including matching a selected second of room tone. Listen before applying a cut across tracks.

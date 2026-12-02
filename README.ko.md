@@ -2,7 +2,7 @@
 
 [English](README.md) · [공개 사이트](https://jhcut-studio.jonghyun04.chatgpt.site) · [편집 시작 샘플](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [출시 준비 상태](docs/RELEASE-READINESS.md) · [기여 안내](CONTRIBUTING.md)
 
-Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 개발 버전은 **0.8.0, 빌드 11**입니다. [GitHub Releases에서 소스와 6초 단어 편집 샘플을 받을 수 있습니다](https://github.com/jonghyun0000/JHCutStudio/releases/tag/source-preview-0.8.0-build11). 정식 서명·공증한 Mac 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
+Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 현재 소스는 **0.8.0, 빌드 12**입니다. [GitHub Releases에서 빌드 11 소스 프리뷰와 6초 단어 편집 샘플을 받을 수 있습니다](https://github.com/jonghyun0000/JHCutStudio/releases/tag/source-preview-0.8.0-build11). 정식 서명·공증한 Mac 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
 
 저장소에 들어 있는 이미지로 [앱을 빌드하고 첫 MP4를 출력](#빌드와-실행)할 수 있습니다.
 

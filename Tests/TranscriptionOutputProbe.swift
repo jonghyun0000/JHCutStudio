@@ -248,7 +248,7 @@ import Darwin
                     "failedPermissionLeavesNoReceipt": permissionSupported || entries.isEmpty]
                 try JSONSerialization.data(withJSONObject: capability, options: [.prettyPrinted, .sortedKeys]).write(to: outputRoot.appendingPathComponent("output-volume-permission-check.json"), options: .withoutOverwriting)
             }
-            check("Old output-validation checkpoints are invalidated", LocalTranscription.pipelineVersion.hasSuffix("pipeline 9"))
+            check("Old output-validation checkpoints are invalidated", LocalTranscription.pipelineVersion.hasSuffix("pipeline 10"))
 
             // Persist a valid current-policy window and a legacy native-runtime window. The
             // latter has a valid key-bound envelope, so rejection cannot be a checksum accident.
@@ -262,6 +262,11 @@ import Darwin
             try runtimeCache.save(completedRuntimeWindow, for: currentRuntimeKey)
             check("Current runtime policy checkpoint remains reusable", currentRuntimeKey.isReusable && runtimeCache.completedWindows(for: currentRuntimeKey).count == 1)
             var legacyRuntimeKey = currentRuntimeKey
+            var oldAlignmentKey = currentRuntimeKey
+            oldAlignmentKey.engine = "whisper.cpp v1.9.4 · cpu-armv8.2-fp16-r3 · pipeline 9"
+            check("Windows using the previous compacted cue mapping are not reused",
+                  !oldAlignmentKey.isReusable && oldAlignmentKey.identifier != currentRuntimeKey.identifier &&
+                  runtimeCache.completedWindows(for: oldAlignmentKey).isEmpty)
             legacyRuntimeKey.engine = "whisper.cpp v1.9.4 · pipeline 9"
             let legacyDirectory = runtimeCache.directory(for: legacyRuntimeKey)
             try fm.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)

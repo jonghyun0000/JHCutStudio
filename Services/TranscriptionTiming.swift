@@ -10,14 +10,15 @@ enum TranscriptionTiming {
     }
 
     static func sourceCues(_ relative: [CaptionCue], sourceStart: MediaTime, duration: MediaTime,
-                           compacted: CompactedTimeline? = nil) -> [CaptionCue] {
+                           compacted: CompactedTimeline? = nil, speechEvidence: [ClosedRange<Double>] = []) -> [CaptionCue] {
         let limit = sourceStart + duration
         return relative.compactMap { cue in
             let text = cue.text.trimmingCharacters(in: .whitespacesAndNewlines)
             let localStart: MediaTime, localEnd: MediaTime
             if let compacted {
                 guard let range = compacted.sourceRange(compactStart: cue.start.seconds,
-                                                       compactEnd: (cue.start + cue.duration).seconds) else { return nil }
+                                                       compactEnd: (cue.start + cue.duration).seconds,
+                                                       speechEvidence: speechEvidence) else { return nil }
                 localStart = MediaTime(seconds: range.lowerBound); localEnd = MediaTime(seconds: range.upperBound)
             } else {
                 localStart = cue.start; localEnd = cue.start + cue.duration
