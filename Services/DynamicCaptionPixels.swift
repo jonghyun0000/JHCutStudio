@@ -43,13 +43,25 @@ enum DynamicCaptionPixels {
         return CGRect(x: box.minX, y: size.height - box.maxY, width: box.width, height: box.height)
     }
 
-    static func glyphs(clip: Clip, time: Double, size: CGSize) throws -> CGImage {
+    static func glyphs(clip: Clip, time: CMTime, size: CGSize) throws -> (image: CGImage, hasActiveWord: Bool) {
         guard var title = clip.title else { throw ProjectError("자막 문구가 없습니다.") }
         var style = title.style ?? TextStyle(padding: 0, lineSpacing: 0)
-        style.backgroundOpacity = 0; style.shadow = false; style.strokeWidth = 0; title.style = style
-        var image = try TitleRasterizer.image(title: title, size: size)
+        style.backgroundOpacity = 0; style.shadow = false; style.strokeWidth = 0
+        let local = MediaTime(time - clip.start.cmTime)
+        var activeRange: NSRange?
+        if style.highlightHex != nil {
+            let spans = CaptionWordHighlight.spans(text: title.text, timing: clip.wordTiming, duration: clip.duration.seconds)
+            if let index = CaptionWordHighlight.activeIndex(spans, at: local.seconds) {
+                let span = spans[index]
+                activeRange = NSRange(location: span.location, length: span.length)
+                // The mask carries membership only. The actual colours come from the composited preview.
+                title.colorHex = "0000FF"
+                style.highlightHex = "FF0000"
+            }
+        }
+        title.style = style
+        var image = try StyledTitleRasterizer.image(title: title, size: size, style: style, highlight: activeRange)
         let canvas = CGRect(origin: .zero, size: size)
-        let local = MediaTime(seconds: time - clip.start.seconds)
         if let animation = clip.titleAnimation, !animation.isEmpty {
             let text = clip.title.flatMap { try? CaptionLayout.bounds(of: $0, width: Int(size.width), height: Int(size.height)) }
             image = TransitionRenderer.animate(image, state: animation.state(at: local.seconds, clipDuration: clip.duration.seconds), anchor: CGPoint(x: title.x * size.width, y: title.y * size.height), canvas: canvas, textBounds: text)
@@ -63,6 +75,6 @@ enum DynamicCaptionPixels {
         image = image.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: max(0, opacity))])
         let context = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!, .cacheIntermediates: false])
         guard let result = context.createCGImage(image, from: canvas, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) else { throw ProjectError("효과 자막 표본을 만들 수 없습니다.") }
-        return result
+        return (result, activeRange != nil)
     }
 }
