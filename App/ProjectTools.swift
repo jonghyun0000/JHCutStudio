@@ -78,7 +78,7 @@ struct ProjectTools: View {
                 section("출력 형식") { formatControls }
 
                 section("출력 품질") {
-                    Picker("파일 형식", selection: $model.exportCodec) { ForEach(ExportJob.Codec.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    Picker("파일 형식", selection: $model.exportCodec) { ForEach(ExportJob.Codec.allCases, id: \.self) { Text(UIL10n.text($0.label)).tag($0) } }
                     if model.exportCodec == .proRes422 {
                         Text("ProRes 422 · 편집용 MOV · 비트레이트 자동 · H.264/HEVC보다 큰 파일").font(JH.Font.micro)
                     } else { qualityControls }
@@ -89,7 +89,7 @@ struct ProjectTools: View {
                     Button("출력 대기열에 추가…") { model.exportVideo() }
                     ForEach(model.exportQueue) { item in
                         HStack {
-                            Text(item.url.lastPathComponent + " · " + UIL10n.text(item.status)).font(JH.Font.micro).lineLimit(2)
+                            Text(item.url.lastPathComponent + " · " + UIL10n.exportStatus(item.status)).font(JH.Font.micro).lineLimit(2)
                             if item.status != "출력 중" { Button("제거") { model.removeQueuedExport(item.id) } }
                         }
                     }
@@ -191,7 +191,7 @@ struct ProjectTools: View {
 
     private func journalLabel(_ record: [String: String]) -> String {
         let name = URL(fileURLWithPath: record["file"] ?? "").lastPathComponent
-        return [name, record["codec"] ?? "", UIL10n.text(record["status"] ?? ""), record["quality"] ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [name, record["codec"] ?? "", UIL10n.exportStatus(record["status"] ?? ""), UIL10n.exportStatus(record["quality"] ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     // MARK: Format
@@ -281,12 +281,12 @@ struct OutputQualityView: View {
         let _ = uiLocale.identifier // Refresh dynamic display strings without recreating editor state.
         VStack(alignment: .leading, spacing: 4) {
             if !model.exportQualityStatus.isEmpty {
-                Text(UIL10n.text(model.exportQualityStatus)).font(JH.Font.micro)
+                Text(UIL10n.exportStatus(model.exportQualityStatus)).font(JH.Font.micro)
                     .foregroundStyle(model.lastQualityReport.map { $0.passed ? Color.secondary : JH.Palette.warning } ?? Color.secondary)
             }
             if let report = model.lastQualityReport {
                 ForEach(Array(report.issues.prefix(6).enumerated()), id: \.offset) { _, issue in
-                    Text(UIL10n.text(issue.severity == .error ? "오류 · " : issue.severity == .warning ? "경고 · " : "") + issue.message).font(JH.Font.micro).lineLimit(2)
+                    Text(UIL10n.text(issue.severity == .error ? "오류 · " : issue.severity == .warning ? "경고 · " : "") + UIL10n.exportIssue(issue)).font(JH.Font.micro).lineLimit(2)
                 }
                 if report.issues.count > 6 { Text(UIL10n.format("ui.project.issue.more", report.issues.count - 6)).font(JH.Font.micro).foregroundStyle(.secondary) }
                 HStack {

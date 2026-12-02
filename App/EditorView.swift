@@ -446,7 +446,7 @@ struct EditorView: View {
                 Text(UIL10n.format("ui.export.progress", Int(model.exportProgress * 100)))
                 ProgressView(value: model.exportProgress).frame(width: 150)
                     .accessibilityLabel(Text("출력 진행률"))
-                if let note = model.exportRestartNote { Text(note).lineLimit(1).foregroundStyle(.orange) }
+                if let note = model.exportRestartNote { Text(UIL10n.exportStatus(note)).lineLimit(1).foregroundStyle(.orange) }
                 Button("취소") { model.cancelExport() }.buttonStyle(.borderless)
             } else if model.productivityBusy {
                 ProgressView().controlSize(.mini)
@@ -463,7 +463,7 @@ struct EditorView: View {
                     .accessibilityLabel(Text("가져오기 진행률"))
                 if model.importTask != nil { Button("가져오기 취소") { model.cancelImport() }.buttonStyle(.borderless) }
             } else {
-                Text(UIL10n.message(model.message)).lineLimit(1)
+                Text(UIL10n.editorMessage(model.message, exportedFile: model.lastExportedRequest?.url.lastPathComponent, qualityStatus: model.exportQualityStatus)).lineLimit(1)
             }
             Spacer()
             Text(UIL10n.format("ui.version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")).font(JH.Font.micro).foregroundStyle(.tertiary)

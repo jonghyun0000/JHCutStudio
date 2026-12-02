@@ -30,14 +30,14 @@ struct CommandBarView: View {
     var body: some View {
         let _ = uiLocale.identifier
         VStack(alignment: .leading, spacing: 10) {
-            Text("말로 편집하기").font(JH.Font.sectionTitle)
+            Text(UIL10n.text("말로 편집하기")).font(JH.Font.sectionTitle)
             HStack {
-                TextField("예: 앞 3초 잘라줘 그리고 배경음악 볼륨 30%로", text: Binding(get: { request }, set: setRequest))
+                TextField(UIL10n.text("예: 앞 3초 잘라줘 그리고 배경음악 볼륨 30%로"), text: Binding(get: { request }, set: setRequest))
                     .textFieldStyle(.roundedBorder).focused($focused)
                     .onSubmit { interpret() }
                     .disabled(model.busyDocument)
-                    .accessibilityLabel(Text("편집 요청"))
-                Button("해석") { interpret() }.buttonStyle(.jhTool).disabled(model.busyDocument || pending != nil || request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel(Text(UIL10n.text("편집 요청")))
+                Button(UIL10n.text("해석")) { interpret() }.buttonStyle(.jhTool).disabled(model.busyDocument || pending != nil || request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             Text(UIL10n.text(OnDeviceCommandModel.isAvailable
                              ? "자주 쓰는 표현은 규칙으로, 그 밖의 문장은 이 Mac의 Apple 온디바이스 모델로 이해합니다. 숫자는 입력한 그대로만 씁니다."
@@ -67,7 +67,7 @@ struct CommandBarView: View {
             if let interpretation {
                 if let plan = interpretation.plan {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("이렇게 편집합니다").font(JH.Font.label.weight(.semibold))
+                        Text(UIL10n.text("이렇게 편집합니다")).font(JH.Font.label.weight(.semibold))
                         ForEach(Array(plan.summaries.enumerated()), id: \.offset) { index, summary in
                             Text("\(index + 1). " + model.describe(summary)).font(JH.Font.caption).fixedSize(horizontal: false, vertical: true)
                         }
@@ -78,10 +78,10 @@ struct CommandBarView: View {
                         Text(UIL10n.text(plan.sequence == nil ? "문서는 바뀌지 않습니다." : "명령은 적힌 순서대로 적용되며, 한 번의 실행취소로 모두 되돌릴 수 있습니다."))
                             .font(JH.Font.micro).foregroundStyle(.secondary)
                         HStack {
-                            Button("적용") {
+                            Button(UIL10n.text("적용")) {
                                 if model.applyCommand(interpretation) { self.interpretation = nil; request = "" }
                             }.buttonStyle(.jhPrimary).keyboardShortcut(.defaultAction).disabled(model.busyDocument)
-                            Button("취소") { self.interpretation = nil }.buttonStyle(.jhTool)
+                            Button(UIL10n.text("취소")) { self.interpretation = nil }.buttonStyle(.jhTool)
                         }
                     }
                 } else if let failure = interpretation.failure {
@@ -89,7 +89,7 @@ struct CommandBarView: View {
                 }
             }
             Divider()
-            Text("예시").font(JH.Font.micro).foregroundStyle(.secondary)
+            Text(UIL10n.text("예시")).font(JH.Font.micro).foregroundStyle(.secondary)
             FlowExamples(examples: examples.map { UIL10n.text($0) }) { example in setRequest(example); interpret() }
                 .disabled(model.busyDocument)
         }

@@ -11,7 +11,15 @@ struct NLInterpretation {
     let plan: NLEditPlan?
     /// Clauses read by the on-device model rather than the rule parser.
     let modelClauses: [String]
-    let failure: String?
+    enum Rejection { case diagnostic(String), parse(NLParseFailure) }
+    let rejection: Rejection?
+    @MainActor var failure: String? {
+        switch rejection {
+        case .diagnostic(let key): return UIL10n.text(key)
+        case .parse(let details): return EditorModel.describe(details)
+        case nil: return nil
+        }
+    }
 }
 
 /// Keeps the primary clip as well as the multiselection because analysis tools use the primary clip.
@@ -36,7 +44,7 @@ extension EditorModel {
     func interpretCommand(_ request: String, allowModel: Bool = true) async -> NLInterpretation {
         let scope = commandTarget, context = commandContext, document = project
         let trimmed = request.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return NLInterpretation(request: request, scope: scope, intents: [], plan: nil, modelClauses: [], failure: UIL10n.text("할 일을 입력하세요.")) }
+        guard !trimmed.isEmpty else { return NLInterpretation(request: request, scope: scope, intents: [], plan: nil, modelClauses: [], rejection: .diagnostic("할 일을 입력하세요.")) }
         var intents: [NLIntent] = [], modelClauses: [String] = []
         for clause in NLCommandParser.clauses(trimmed) {
             switch NLCommandParser.parseClause(clause) {
@@ -45,16 +53,16 @@ extension EditorModel {
                 if allowModel, OnDeviceCommandModel.isAvailable, let intent = try? await OnDeviceCommandModel.interpret(clause) {
                     intents.append(intent); modelClauses.append(clause)
                 } else {
-                    return NLInterpretation(request: request, scope: scope, intents: intents, plan: nil, modelClauses: modelClauses, failure: Self.describe(failure))
+                    return NLInterpretation(request: request, scope: scope, intents: intents, plan: nil, modelClauses: modelClauses, rejection: .parse(failure))
                 }
             }
         }
         do {
-            guard scope == commandTarget else { throw ProjectError(UIL10n.text("ui.nl.targetChanged")) }
+            guard scope == commandTarget else { throw ProjectError("ui.nl.targetChanged") }
             let plan = try NLEditPlanner.plan(intents, project: document, context: context)
-            return NLInterpretation(request: request, scope: scope, intents: intents, plan: plan, modelClauses: modelClauses, failure: nil)
+            return NLInterpretation(request: request, scope: scope, intents: intents, plan: plan, modelClauses: modelClauses, rejection: nil)
         } catch {
-            return NLInterpretation(request: request, scope: scope, intents: intents, plan: nil, modelClauses: modelClauses, failure: error.localizedDescription)
+            return NLInterpretation(request: request, scope: scope, intents: intents, plan: nil, modelClauses: modelClauses, rejection: .diagnostic(error.localizedDescription))
         }
     }
 

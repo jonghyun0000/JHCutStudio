@@ -197,6 +197,72 @@ enum UIL10n {
             line.components(separatedBy: " · ").map(translated).joined(separator: " · ")
         }.joined(separator: "\n")
     }
+    /// Export history stores the Korean diagnostic. Localize its generated fields only.
+    static func exportStatus(_ raw: String, bundle: Bundle = .main, language: String? = nil) -> String {
+        let code = language ?? self.language()
+        guard code != "ko" else { return raw }
+        // Preserve an underlying filesystem error (including its literal path) after the summary.
+        let separator = " · 보고서 저장 실패: "
+        if let range = raw.range(of: separator) {
+            return exportStatus(String(raw[..<range.lowerBound]), bundle: bundle, language: code)
+                + " · " + text("보고서 저장 실패", bundle: bundle, language: code) + ": " + raw[range.upperBound...]
+        }
+        let direct = text(raw, bundle: bundle, language: code)
+        if direct != raw { return direct }
+        return raw.components(separatedBy: " · ").map { message($0, bundle: bundle, language: code) }.joined(separator: " · ")
+    }
+
+    /// In caption diagnostics the suffix is authored text. It may contain separators, format
+    /// specifiers, or even the exact Korean key of another UI label.
+    static func exportIssue(_ issue: OutputQualityIssue, bundle: Bundle = .main, language: String? = nil) -> String {
+        let code = language ?? self.language()
+        guard code != "ko" else { return issue.message }
+        let headerCount: Int
+        switch issue.code {
+        case "tooShort", "tooFast", "duplicate", "offScreen", "outsideSafeArea", "overlap",
+             "dynamicOffScreen", "dynamicOutsideSafeArea", "burnIn", "dynamicBurnIn":
+            headerCount = 1
+        case "lineLimitExceeded":
+            headerCount = 2
+        case "duration", "resolution", "frameRate", "audioMissing", "audioLength", "audioSilent", "emptyCaption",
+             "subtitleMismatch", "subtitleMissing", "sidecarPublicationFailed":
+            return exportStatus(issue.message, bundle: bundle, language: code)
+        case "subtitleUnreadable":
+            let label = "SRT를 해석하지 못했습니다"
+            guard issue.message.hasPrefix(label + ": ") else { return issue.message }
+            return text(label, bundle: bundle, language: code) + issue.message.dropFirst(label.count)
+        default:
+            return issue.message
+        }
+        var tail = issue.message[...]
+        var headings: [String] = []
+        for _ in 0..<headerCount {
+            guard let boundary = tail.range(of: " · ") else { return issue.message }
+            headings.append(message(String(tail[..<boundary.lowerBound]), bundle: bundle, language: code))
+            tail = tail[boundary.upperBound...]
+        }
+        return (headings + [String(tail)]).joined(separator: " · ")
+    }
+
+    /// Render status text against the current language, keeping the supplied filename indivisible.
+    static func editorMessage(_ raw: String, exportedFile: String? = nil, qualityStatus: String = "",
+                              bundle: Bundle = .main, language: String? = nil) -> String {
+        let code = language ?? self.language()
+        guard code != "ko" else { return raw }
+        if let file = exportedFile, raw == "영상 보존됨 · " + file + " · " + qualityStatus {
+            return text("영상 보존됨", bundle: bundle, language: code) + " · " + file + " · "
+                + exportStatus(qualityStatus, bundle: bundle, language: code)
+        }
+        for label in ["출력 완료 · 추가 작업 취소", "출력 완료 · 추가 작업 실패", "출력 취소", "출력 실패", "영상 출력 완료", "저장됨"] {
+            let prefix = label + " · "
+            if raw.hasPrefix(prefix) {
+                return exportStatus(label, bundle: bundle, language: code) + " · " + raw.dropFirst(prefix.count)
+            }
+        }
+        if !qualityStatus.isEmpty && raw == qualityStatus { return exportStatus(raw, bundle: bundle, language: code) }
+        return message(raw, bundle: bundle, language: code)
+    }
+
     static func hasHangul(_ text: String) -> Bool { text.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) || (0x3131...0x318E).contains($0.value) } }
     /// A catalog message whose only specifiers are %@, matched against a whole message part.
     struct MessageTemplate {
@@ -1000,7 +1066,7 @@ final class EditorModel: ObservableObject {
             try ProjectStore.save(document, to: destination); documentURL = destination; savedData = projectData()
             diskRevision = try Data(contentsOf: destination)
             recoveryTask?.cancel(); clearOwnRecovery()
-            message = UIL10n.format("ui.saved.file", destination.lastPathComponent)
+            message = "저장됨 · " + destination.lastPathComponent
         }
         catch { self.error = error.localizedDescription }
     }
@@ -1067,7 +1133,7 @@ final class EditorModel: ObservableObject {
         let panel = NSSavePanel(); panel.allowedContentTypes = codec == .proRes422 ? [.quickTimeMovie] : [.mpeg4Movie]
         panel.nameFieldStringValue = project.name + "." + codec.fileExtension
         panel.title = UIL10n.text("영상 출력…"); panel.prompt = UIL10n.text("출력")
-        panel.message = "\(project.sequence.width) × \(project.sequence.height) · \(frameRate.label) fps · \(codec.label)"
+        panel.message = "\(project.sequence.width) × \(project.sequence.height) · \(frameRate.label) fps · \(UIL10n.text(codec.label))"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             guard loopStart.isFinite, loopEnd.isFinite, abs(loopStart) < 864000, abs(loopEnd) < 864000 else { throw ProjectError("출력 구간 시간을 확인하세요.") }

@@ -165,12 +165,12 @@ extension EditorModel {
         guard activeExportID == jobID else { return }
         activeExportPhase = phase
         switch phase {
-        case .sources: exportQualityStatus = UIL10n.text("원본 확인 중…")
-        case .movie: exportQualityStatus = UIL10n.text("영상 출력 중…")
-        case .movieReady: exportQualityStatus = UIL10n.text("출력 영상 확인 중…")
-        case .moviePublished: exportQualityStatus = UIL10n.text("영상 저장 완료 · 검사 준비 중…")
-        case .subtitles: exportQualityStatus = UIL10n.text("자막 파일 저장 중…")
-        case .quality: exportQualityStatus = UIL10n.text("출력 파일 검사 중…")
+        case .sources: exportQualityStatus = "원본 확인 중…"
+        case .movie: exportQualityStatus = "영상 출력 중…"
+        case .movieReady: exportQualityStatus = "출력 영상 확인 중…"
+        case .moviePublished: exportQualityStatus = "영상 저장 완료 · 검사 준비 중…"
+        case .subtitles: exportQualityStatus = "자막 파일 저장 중…"
+        case .quality: exportQualityStatus = "출력 파일 검사 중…"
         case .report, .finished: break // Keep the final QA summary or failure/cancellation explanation.
         }
         exportPhaseObserver?(jobID, phase)
@@ -194,14 +194,14 @@ extension EditorModel {
         initial.subtitles = request.sidecarSRT ? .waiting : .notRequested
         stopAudition(); isExporting = true; exportProgress = 0
         activeExportID = request.id; activeExportPhase = .sources
-        lastQualityReport = nil; lastQualityReportURL = nil; exportQualityStatus = UIL10n.text("원본 확인 중…")
+        lastQualityReport = nil; lastQualityReportURL = nil; exportQualityStatus = "원본 확인 중…"
         exportQueue[index].status = "출력 중"
         let job = ExportJob(videoBitRate: request.bitRate, codec: request.codec); exportJob = job
         exportRestartNote = nil
         job.onRestart = { [weak self] attempt, total in
             Task { @MainActor in
                 guard let self, self.activeExportID == request.id else { return }
-                self.exportRestartNote = UIL10n.format("ui.export.restarting", attempt, total)
+                self.exportRestartNote = UIL10n.format("ui.export.restarting", bundle: .main, language: "ko", arguments: [attempt, total])
             }
         }
         exportTask = Task {
@@ -230,7 +230,7 @@ extension EditorModel {
                 receipt.movie = .published
                 lastExportedRequest = request; lastExportExpectation = expectation; lastExportSources = receipt.sources; lastExportOutputSHA256 = receipt.movieSHA256
                 setExportPhase(.moviePublished, jobID: request.id)
-                message = UIL10n.format("ui.export.completed", request.url.lastPathComponent)
+                message = "영상 출력 완료 · " + request.url.lastPathComponent
                 var srt: URL?
                 if request.sidecarSRT {
                     setExportPhase(.subtitles, jobID: request.id); receipt.subtitles = .running
