@@ -33,7 +33,7 @@ Local development app 0.7.0/build 8, captured before the later 65-entry Auto Cap
 - Add library assets: 112 sound effects, 21 music tracks and 225 image assets. Twelve music tracks are 2–3 minutes long. See [media credits](Resources/Library/CREDITS.md) for sources and terms.
 - Export SDR Rec.709 H.264 or HEVC MP4 and ProRes 422 MOV. Audio is AAC, including the current ProRes path.
 
-Adjustable ellipse/rectangle masks now have core/editor regression evidence and a native rectangle drag, Undo/Redo and save/reopen check. Full native control/real-footage acceptance remains open. Tracking, foreground segmentation, automatic reframing, free-form curves/scopes, continuous speed curves, compound clips and other advanced tools remain on the [original requirements roadmap](docs/GOAL-REQUIREMENTS-2026-10-11.md).
+In build 11 you can preview suspected silences, choose individual cuts and undo them together. In a transcript with word timings, select a phrase to cut or turn into an adjustable vertical-short candidate. The source also includes automatic reframing, person cutout and color scopes. See the [original requirements roadmap](docs/GOAL-REQUIREMENTS-2026-10-11.md) for the broader feature set.
 
 ## Build and run
 
@@ -97,15 +97,9 @@ Read [release readiness](docs/RELEASE-READINESS.md) for the current evidence, li
 
 The source-bound runner requires a standalone Git checkout with a valid HEAD (for example, a clone containing the reviewed revision). The source-review ZIP can be built with `Scripts/build.sh`, but has no Git history and cannot run this verification command directly. Check out the branch or commit you intend to verify; do not use an unrelated parent repository as its Git identity. Source availability on GitHub does not establish signed public-download acceptance.
 
-For a fresh app build and generated-fixture checks:
+The [contributor guide](CONTRIBUTING.md#verify-the-affected-behavior) gives a three-suite starting point and the full eleven-suite command from [public CI](.github/workflows/public-generated.yml). Full Xcode is required for the domain suite. The build 11 [hosted PR run](https://github.com/jonghyun0000/JHCutStudio/actions/runs/46813881149) compiled the app and passed 472 generated-fixture checks in those eleven suites. See [Actions](https://github.com/jonghyun0000/JHCutStudio/actions/workflows/public-generated.yml) for newer revisions.
 
-```bash
-python3 -B Scripts/verification-run.py --suites domain compatibility productivity ui-localization
-```
-
-The domain lane additionally requires an installed Xcode XCTest framework; set `JHCUT_XCODE` to that Xcode's developer directory if needed. [Public CI](.github/workflows/public-generated.yml) separates these generated probes from private-footage and installed-model checks. On 2026-10-15 UTC (2026-10-16 KST), the [main hosted run](https://github.com/jonghyun0000/JHCutStudio/actions/runs/38773524663) for `5f77ae1bb30021f7317bd5b32955fb72c9a4af28` built the full app and passed 138 generated checks (55 domain, 46 compatibility, 37 productivity), with 10 Python runner tests and 16 workspace checks passed separately. Its diagnostic artifact retains the verification index and logs, not outputs or compiled binaries. See [the dated scope and limits](docs/RELEASE-READINESS.md#hosted-ci-evidence); [Actions](https://github.com/jonghyun0000/JHCutStudio/actions/workflows/public-generated.yml) shows subsequent results. This result does not establish signed installation or recognition accuracy.
-
-Each run writes a unique directory under `Artifacts/Runs/`, with a source-bound index, build, logs and output evidence. Check the terminal status, suite exit codes and file hashes. Do not reuse or overwrite old run directories. The current default list has **73 suites**; running a subset does not prove all 73 pass. Full local validation additionally needs the documented private dataset, an installed model and other feature-specific inputs.
+Each run writes its source-bound index, build, logs and output evidence under a new `Artifacts/Runs/` directory. Inspect the terminal status, exit codes and file hashes. Full local validation additionally uses private footage, speech models and installed language packs. Human review is required to score real speech and translation.
 
 To generate a reproducible 15-second example after building:
 
