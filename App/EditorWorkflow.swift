@@ -61,7 +61,7 @@ extension EditorModel {
     func detachSelected() {
         guard let (track, clip) = selected, clip.connection != nil else { return }
         var value = clip; value.connection = nil
-        if perform(.updateClip(trackID: track.id, clip: value)) { message = "연결 해제됨 · 이 클립은 독립적으로 편집됩니다." }
+        if perform(.updateClip(trackID: track.id, clip: value)) { message = UIL10n.text("연결 해제됨 · 이 클립은 독립적으로 편집됩니다.") }
     }
     func addMarker() {
         var sequence = project.sequence
@@ -89,10 +89,10 @@ extension EditorModel {
     }
     func updateCaption(_ id: UUID, text: String) {
         guard !busyDocument, let entry = CaptionQuery.entries(in: project.sequence, scope: currentCaptionScope, visibleOnly: true, editableOnly: true).first(where: { $0.clip.id == id }) else {
-            error = "현재 작업 범위의 보이는 잠금 해제 자막만 수정할 수 있습니다."; return
+            error = UIL10n.text("현재 작업 범위의 보이는 잠금 해제 자막만 수정할 수 있습니다."); return
         }
         let track = entry.track; var clip = entry.clip
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "자막 문구를 입력하세요."; return }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = UIL10n.text("자막 문구를 입력하세요."); return }
         clip.title?.text = text; perform(.updateClip(trackID: track.id, clip: clip))
     }
     func replaceCaptionText(find: String, replacement: String, preview: Bool = false) {
@@ -102,20 +102,20 @@ extension EditorModel {
             var clip = entry.clip
             guard let current = clip.title?.text, current.contains(find) else { continue }
             let text = current.replacingOccurrences(of: find, with: replacement)
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "전체 문구가 빈 자막이 생겨 교정을 중단했습니다."; return }
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = UIL10n.text("전체 문구가 빈 자막이 생겨 교정을 중단했습니다."); return }
             clip.title?.text = text; commands.append(.updateClip(trackID: entry.track.id, clip: clip))
         }
-        guard !commands.isEmpty else { message = "현재 범위의 편집 가능한 자막에서 일치하는 문구가 없습니다."; return }
+        guard !commands.isEmpty else { message = UIL10n.text("현재 범위의 편집 가능한 자막에서 일치하는 문구가 없습니다."); return }
         if preview { prepareCaptionProposal(commands, label: "검색어 일괄 교정") }
         else if perform(.batch(commands)) { message = "자막 \(commands.count)개 일괄 교정 · ⌘Z로 되돌리기" }
     }
     func duckSelectedMusic() {
         guard let (track, clip, _) = selectedSound else { return }
         let speech = captionClips.map { ($0.start, $0.end) }
-        guard !speech.isEmpty else { error = "대사 자막을 먼저 생성하거나 추가하세요."; return }
+        guard !speech.isEmpty else { error = UIL10n.text("대사 자막을 먼저 생성하거나 추가하세요."); return }
         do {
             var value = clip; value.ducking = try AudioAutomation.duck(clip: clip, speech: speech, reductionDB: duckingDB, release: duckingRelease)
-            if perform(.updateClip(trackID: track.id, clip: value)) { message = "자막 구간에서 배경음을 낮춥니다. 기존 볼륨·페이드는 유지됩니다." }
+            if perform(.updateClip(trackID: track.id, clip: value)) { message = UIL10n.text("자막 구간에서 배경음을 낮춥니다. 기존 볼륨·페이드는 유지됩니다.") }
         } catch { self.error = error.localizedDescription }
     }
     func removeDucking() {
@@ -137,18 +137,40 @@ struct QueuedExport: Identifiable {
         self.project = project; self.baseURL = baseURL; self.url = url; self.codec = codec; self.bitRate = bitRate; self.captionScope = captionScope; self.sidecarSRT = sidecarSRT; self.subtitleRepresentation = subtitleRepresentation
     }
     var status = "대기"
+
+    func reservesDestination(_ destination: URL) -> Bool {
+        guard status == "대기" || status == "출력 중" else { return false }
+        let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let otherParent = destination.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let path = parent.appendingPathComponent(url.lastPathComponent).path
+        let otherPath = otherParent.appendingPathComponent(destination.lastPathComponent).path
+        if path == otherPath { return true }
+        let volume = try? parent.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+        return volume?.volumeSupportsCaseSensitiveNames == false && path.caseInsensitiveCompare(otherPath) == .orderedSame
+    }
 }
 extension EditorModel {
+    func enqueueExport(_ request: QueuedExport) throws {
+        let path = request.url.path
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: path), (try? fm.destinationOfSymbolicLink(atPath: path)) == nil,
+              !exportQueue.contains(where: { $0.reservesDestination(request.url) }) else {
+            throw ProjectError(UIL10n.text("기존 파일 또는 대기 중인 출력과 다른 이름을 선택하세요."))
+        }
+        exportQueue.append(request)
+        startNextExport()
+    }
+
     func setExportPhase(_ phase: ExportPhase, jobID: UUID) {
         guard activeExportID == jobID else { return }
         activeExportPhase = phase
         switch phase {
-        case .sources: exportQualityStatus = "원본 확인 중…"
-        case .movie: exportQualityStatus = "영상 출력 중…"
-        case .movieReady: exportQualityStatus = "출력 영상 확인 중…"
-        case .moviePublished: exportQualityStatus = "영상 저장 완료 · 검사 준비 중…"
-        case .subtitles: exportQualityStatus = "자막 파일 저장 중…"
-        case .quality: exportQualityStatus = "출력 파일 검사 중…"
+        case .sources: exportQualityStatus = UIL10n.text("원본 확인 중…")
+        case .movie: exportQualityStatus = UIL10n.text("영상 출력 중…")
+        case .movieReady: exportQualityStatus = UIL10n.text("출력 영상 확인 중…")
+        case .moviePublished: exportQualityStatus = UIL10n.text("영상 저장 완료 · 검사 준비 중…")
+        case .subtitles: exportQualityStatus = UIL10n.text("자막 파일 저장 중…")
+        case .quality: exportQualityStatus = UIL10n.text("출력 파일 검사 중…")
         case .report, .finished: break // Keep the final QA summary or failure/cancellation explanation.
         }
         exportPhaseObserver?(jobID, phase)
@@ -159,16 +181,29 @@ extension EditorModel {
         if phase == .quality { exportQualityStatus = "출력 파일 검사 \(Int(value * 100))%" }
     }
     func startNextExport() {
-        guard !isExporting, let request = exportQueue.first(where: { $0.status == "대기" }) else { return }
+        guard !isExporting, let index = exportQueue.firstIndex(where: { $0.status == "대기" }) else { return }
+        let request = exportQueue[index]
         var initial: ExportDeliveryReceipt
         do { initial = try ExportDeliveryReceipt(jobID: request.id, project: request.project, destination: request.url) }
-        catch { self.error = error.localizedDescription; return }
+        catch {
+            exportQueue[index].status = "실패"
+            self.error = error.localizedDescription
+            _ = saveExportJournal(request: request, status: "실패", extra: ["jobID": request.id.uuidString, "error": error.localizedDescription])
+            return
+        }
         initial.subtitles = request.sidecarSRT ? .waiting : .notRequested
         stopAudition(); isExporting = true; exportProgress = 0
         activeExportID = request.id; activeExportPhase = .sources
-        lastQualityReport = nil; lastQualityReportURL = nil; exportQualityStatus = "원본 확인 중…"
-        if let index = exportQueue.firstIndex(where: { $0.id == request.id }) { exportQueue[index].status = "출력 중" }
+        lastQualityReport = nil; lastQualityReportURL = nil; exportQualityStatus = UIL10n.text("원본 확인 중…")
+        exportQueue[index].status = "출력 중"
         let job = ExportJob(videoBitRate: request.bitRate, codec: request.codec); exportJob = job
+        exportRestartNote = nil
+        job.onRestart = { [weak self] attempt, total in
+            Task { @MainActor in
+                guard let self, self.activeExportID == request.id else { return }
+                self.exportRestartNote = UIL10n.format("ui.export.restarting", attempt, total)
+            }
+        }
         exportTask = Task {
             var receipt = initial, status = "완료", extra: [String: String] = [:]
             var workspace: ExportWorkspace?
@@ -271,7 +306,7 @@ extension EditorModel {
             extra["qaState"] = receipt.quality.rawValue; extra["reportState"] = receipt.report.rawValue
             if let index = exportQueue.firstIndex(where: { $0.id == request.id }) { exportQueue[index].status = status }
             setExportPhase(.finished, jobID: request.id)
-            isExporting = false; activeExportID = nil; activeExportPhase = nil; exportJob = nil; exportTask = nil
+            isExporting = false; activeExportID = nil; activeExportPhase = nil; exportJob = nil; exportTask = nil; exportRestartNote = nil
             let journalSaved = saveExportJournal(request: request, status: status, extra: extra)
             // Only a successful delivery advances automatically. Post-video failure/cancellation
             // preserves the movie and pauses remaining jobs until explicit Continue.
@@ -297,7 +332,7 @@ extension EditorModel {
             guard panel.runModal() == .OK, let selected = panel.url else { return }; url = selected
         }
         let snapshot = project, baseSnapshot = mediaBaseURL, documentSnapshot = documentURL
-        productivityBusy = true; productivityStatus = "원본 트랙 확인 중…"
+        productivityBusy = true; productivityStatus = UIL10n.text("원본 트랙 확인 중…")
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
             var preparedOutput: URL?
@@ -331,10 +366,10 @@ extension EditorModel {
                 asset.name = url.deletingPathExtension().lastPathComponent + (audioOnly ? " · 오디오 \(index + 1)" : " · SDR 사본")
                 let record = try await GeneratedMediaRegistry.register(file: output, purpose: audioOnly ? .audioExtract : .sdrCopy, projectID: snapshot.id, jobID: ticket.id, sourceName: url.lastPathComponent)
                 asset.contentHash = record.sha256
-                if perform(.addAsset(asset)) { added = true; selectedAssetID = asset.id; message = "변환 사본을 미디어에 추가했습니다. 원본은 보존했습니다." }
+                if perform(.addAsset(asset)) { added = true; selectedAssetID = asset.id; message = UIL10n.text("변환 사본을 미디어에 추가했습니다. 원본은 보존했습니다.") }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "미디어 변환 취소됨 · 문서는 바뀌지 않았습니다." }
+                if Task.isCancelled { message = UIL10n.text("미디어 변환 취소됨 · 문서는 바뀌지 않았습니다.") }
                 else { self.error = error.localizedDescription }
             }
         }
@@ -344,7 +379,7 @@ extension EditorModel {
 extension EditorModel {
     func importLUT() {
         guard !busyDocument, let (track, original) = selected else { return }
-        let panel = NSOpenPanel(); panel.message = "RGB 0~1 범위의 3D .cube LUT 선택 · 문서에 함께 저장됩니다."
+        let panel = NSOpenPanel(); panel.message = UIL10n.text("RGB 0~1 범위의 3D .cube LUT 선택 · 문서에 함께 저장됩니다.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
@@ -360,7 +395,7 @@ extension EditorModel {
     func masterMix(outputDirectory: URL? = nil) {
         guard !busyDocument, plan != nil else { return }
         let snapshot = project, base = mediaBaseURL, target = targetLUFS, enhance = enhanceMixVoice
-        pausePlayback(); productivityBusy = true; productivityStatus = "최종 믹스 분석·음량 처리 중…"
+        pausePlayback(); productivityBusy = true; productivityStatus = UIL10n.text("최종 믹스 분석·음량 처리 중…")
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
             var ownedOutput: URL?
@@ -392,11 +427,11 @@ extension EditorModel {
                     added = true
                     func number(_ v: Double?) -> String { v.map { String(format: "%.1f", $0) } ?? "−∞" }
                     mixStatus = "LUFS \(number(result.before.integratedLUFS)) → \(number(result.after.integratedLUFS)) · 4배 보간 피크 \(number(result.oversampledPeakDBFS))dBFS"
-                    message = "믹스 완성 버전 생성 · 원본 버전은 보존됩니다. 편집을 바꾸면 원본 버전에서 믹스를 다시 만드세요."
+                    message = UIL10n.text("믹스 완성 버전 생성 · 원본 버전은 보존됩니다. 편집을 바꾸면 원본 버전에서 믹스를 다시 만드세요.")
                 }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "믹스 만들기 취소됨 · 문서는 바뀌지 않았습니다." }
+                if Task.isCancelled { message = UIL10n.text("믹스 만들기 취소됨 · 문서는 바뀌지 않았습니다.") }
                 else { self.error = error.localizedDescription } }
         }
     }
@@ -430,10 +465,10 @@ extension EditorModel {
         guard !busyDocument else { return }
         do {
             let originals = CaptionQuery.originals(in: project.sequence, scope: currentCaptionScope).map(\.clip)
-            guard !originals.isEmpty else { message = "선택 범위에 원문 자막이 없습니다."; return }
+            guard !originals.isEmpty else { message = UIL10n.text("선택 범위에 원문 자막이 없습니다."); return }
             let sequence = try CaptionScopeEditing.displaying(in: project.sequence, originals: originals, target: nil)
-            if sequence == project.sequence { message = "선택 범위의 원문 표시 상태입니다. 수동 트랙 숨김은 유지합니다."; return }
-            if perform(.replaceSequence(sequence)) { message = "선택 범위의 원문 자막 표시 · 다른 그룹과 수동 트랙 숨김 유지" }
+            if sequence == project.sequence { message = UIL10n.text("선택 범위의 원문 표시 상태입니다. 수동 트랙 숨김은 유지합니다."); return }
+            if perform(.replaceSequence(sequence)) { message = UIL10n.text("선택 범위의 원문 자막 표시 · 다른 그룹과 수동 트랙 숨김 유지") }
         } catch { self.error = error.localizedDescription }
     }
     func setSelectedCaptionRole(_ role: CaptionRole) {
@@ -443,7 +478,7 @@ extension EditorModel {
         var commands: [EditCommand] = []
         for track in project.sequence.tracks where track.kind == .title {
             for original in track.clips where ids.contains(original.id) && original.title != nil {
-                guard !track.isLocked else { error = "선택한 트랙의 잠금을 해제하세요."; return }
+                guard !track.isLocked else { error = UIL10n.text("선택한 트랙의 잠금을 해제하세요."); return }
                 var clip = original; clip.captionRole = role; clip.captionHidden = nil
                 let existing = CaptionQuery.entries(in: project.sequence, scope: .selected([original.id])).first
                 clip.captionGroupID = role == .original ? (existing?.groupID ?? group) : nil
@@ -476,18 +511,18 @@ extension EditorModel {
     }
     func regenerateManualTranslation(_ id: UUID) {
         guard !busyDocument, let clip = captionClips.first(where: { $0.id == id }), CaptionTranslationTracking.isManual(clip), let language = clip.captionMetadata?.language else { return }
-        guard CaptionTranslationTracking.source(for: clip, in: project.sequence) != nil else { error = "원문 연결이 없는 번역은 먼저 원문을 확인하세요."; return }
+        guard CaptionTranslationTracking.source(for: clip, in: project.sequence) != nil else { error = UIL10n.text("원문 연결이 없는 번역은 먼저 원문을 확인하세요."); return }
         translationTargetLanguage = language
         translateCaptionTracks(scope: .selected([id]), replacingManual: [id])
     }
-    func translateCaptionTracks(scope explicitScope: CaptionScope? = nil, replacingManual idsToReplace: Set<UUID> = []) {
+    func translateCaptionTracks(scope explicitScope: CaptionScope? = nil, replacingManual idsToReplace: Set<UUID> = [], automaticAfterRecognition: Bool = false) {
         guard !busyDocument else { return }
         let snapshot = project
         let originalEntries = CaptionQuery.originals(in: snapshot.sequence, scope: explicitScope ?? currentCaptionScope)
         let originals = originalEntries.map { entry -> Clip in
             var clip = entry.clip; clip.captionRole = .original; clip.captionGroupID = entry.groupID; return clip
         }
-        guard !originals.isEmpty else { message = "번역할 원문 자막을 먼저 생성하거나 SRT로 가져오세요."; return }
+        guard !originals.isEmpty else { message = UIL10n.text("번역할 원문 자막을 먼저 생성하거나 SRT로 가져오세요."); return }
         let target = translationTargetLanguage, override = translationSourceLanguage, bilingual = bilingualTranslation
         let fitNewCaptions = fitNewTranslatedCaptions
         let glossary = translationGlossaryText.split(whereSeparator: \.isNewline).compactMap { line -> (String, String)? in
@@ -500,25 +535,43 @@ extension EditorModel {
         let entries = projectGlossary + glossary.filter { pair in !projectGlossary.contains { $0.source.caseInsensitiveCompare(pair.0) == .orderedSame } }
             .map { GlossaryEntry(source: $0.0, target: $0.1) }
         let style = TranslationStyle(rawValue: translationStyle) ?? .natural
-        guard CaptionLanguage(rawValue: target) != nil else { error = "번역 언어를 선택하세요."; return }
+        guard CaptionLanguage(rawValue: target) != nil else { error = UIL10n.text("번역 언어를 선택하세요."); return }
         // Only affected captions participate in lock checks; decorative/unrelated tracks are irrelevant.
         do { _ = try CaptionScopeEditing.displaying(in: snapshot.sequence, originals: originals, target: target) }
         catch { self.error = error.localizedDescription; return }
-        if originalEntries.contains(where: { $0.track.isLocked }) { error = "선택 범위의 원문 트랙 잠금을 해제하세요."; return }
+        if originalEntries.contains(where: { $0.track.isLocked }) { error = UIL10n.text("선택 범위의 원문 트랙 잠금을 해제하세요."); return }
+        // A sentence of uncertain language is never translated under a guessed source. Before
+        // 2026-11-06 one such sentence stopped the whole translation; on real footage that was
+        // nearly always a word like “네” or “so”. Now those sentences stay visible as originals and
+        // everything else translates; confirming their language translates them on the next run.
+        let held = override == "auto" ? originals.filter { $0.captionMetadata?.languageNeedsReview == true && $0.captionMetadata?.languageManual != true } : []
+        let heldIDs = Set(held.map(\.id))
+        let translatable = originals.filter { !heldIDs.contains($0.id) }
+        guard !translatable.isEmpty else {
+            if automaticAfterRecognition {
+                let review = UIL10n.format("ui.translate.heldNote", held.count)
+                message = review
+                productivityStatus = review
+                return
+            }
+            error = UIL10n.text("원문 언어 확인이 필요한 자막이 있습니다. 자막의 언어를 지정하거나 번역 설정에서 원문 언어를 직접 선택하세요. 기존 번역은 유지됩니다.")
+            message = UIL10n.text("번역 실패 · 원문과 기존 번역을 유지합니다."); return
+        }
+        let heldNote = held.isEmpty ? "" : " · " + UIL10n.format("ui.translate.heldNote", held.count)
         var groups: [String: [Clip]] = [:]
-        for clip in originals {
+        for clip in translatable {
             let source = override == "auto" ? (clip.captionMetadata?.language ?? CaptionTranslation.detectTextLanguage(clip.title?.text ?? "")) : override
-            guard let source, CaptionLanguage(rawValue: source) != nil else { error = "원문 언어를 확정하지 못했습니다. 번역 설정의 원문 언어를 직접 선택하세요."; return }
+            guard let source, CaptionLanguage(rawValue: source) != nil else { error = UIL10n.text("원문 언어를 확정하지 못했습니다. 번역 설정의 원문 언어를 직접 선택하세요."); return }
             groups[source, default: []].append(clip)
         }
         if groups.keys.allSatisfy({ $0 == target }) {
             do {
-                let sequence = try CaptionScopeEditing.displaying(in: snapshot.sequence, originals: originals, target: nil)
+                let sequence = try CaptionScopeEditing.displaying(in: snapshot.sequence, originals: translatable, target: nil)
                 if sequence != snapshot.sequence { _ = perform(.replaceSequence(sequence)) }
             } catch { self.error = error.localizedDescription; return }
-            message = "원문이 이미 \(CaptionLanguage(rawValue: target)!.label)입니다. 선택 범위의 원문 자막을 표시합니다."; return }
+            message = "원문이 이미 \(CaptionLanguage(rawValue: target)!.label)입니다. 선택 범위의 원문 자막을 표시합니다." + heldNote; return }
         pausePlayback(); stopAudition(); error = nil
-        productivityBusy = true; translationActive = true; productivityStatus = "자막을 기기 안에서 번역 중…"
+        productivityBusy = true; translationActive = true; productivityStatus = UIL10n.text("자막을 기기 안에서 번역 중…")
         let provider = translationProvider, identifiedProvider = translationBatchProvider
         for clip in originals { translationFailureAttempts.removeValue(forKey: clip.id) }
         let ticket = beginAsyncJob(.productivity)
@@ -555,7 +608,6 @@ extension EditorModel {
                         }
                         let keep = manual.filter { !idsToReplace.contains($0.id) }; translated += keep; preserved += keep.count
                         attempted[clip.id] = CaptionTranslationTracking.revision(for: clip, language: source, recipe: recipe)
-                        guard override != "auto" || clip.captionMetadata?.languageNeedsReview != true || clip.captionMetadata?.languageManual == true else { throw ProjectError("원문 언어 확인이 필요한 자막이 있습니다. 자막의 언어를 지정하거나 번역 설정에서 원문 언어를 직접 선택하세요. 기존 번역은 유지됩니다.") }
                         pending.append(clip)
                     }
                     for clips in CaptionTranslationBatching.batches(pending) {
@@ -626,7 +678,8 @@ extension EditorModel {
                 try Task.checkCancellation()
                 try await checkpointAsyncJob(ticket, "translation.beforeApply")
                 guard project == snapshot else { throw ProjectError("번역 중 프로젝트가 변경되었습니다. 오래된 번역으로 편집을 덮어쓰지 않도록 중단했습니다.") }
-                let sequence = try CaptionScopeEditing.installing(translated, for: originals, target: target, in: snapshot.sequence)
+                // Held sentences are not passed on, so they keep their visibility and any earlier translation.
+                let sequence = try CaptionScopeEditing.installing(translated, for: translatable, target: target, in: snapshot.sequence)
                 if perform(.replaceSequence(sequence)) {
                     let composition = groups.keys.sorted().map { "\(CaptionLanguage(rawValue: $0)!.label) \(groups[$0]!.count)" }.joined(separator: " · ")
                     var notes: [String] = []
@@ -637,14 +690,14 @@ extension EditorModel {
                         if target == "en" { notes.append("영어는 존댓말 구분이 없어 \(style.label) 스타일을 적용하지 않았습니다") }
                         else { notes.append("\(style.label) 변환 \(styleConverted)문장 · 이미 맞음 \(styleMatching) · 규칙 밖 \(styleKept)문장은 번역기 문장 유지") }
                     }
-                    message = "\(CaptionLanguage(rawValue: target)!.label) 번역 자막 \(translated.count)개 · 문장별 원문 언어 \(composition) · 직접 고친 번역 \(preserved)개 보존 · 최신 \(reused)개 재사용 · 갱신 \(refreshed)개" + notes.map { " · " + $0 }.joined() + " · 원문은 숨긴 트랙에 유지됩니다."
+                    message = "\(CaptionLanguage(rawValue: target)!.label) 번역 자막 \(translated.count)개 · 문장별 원문 언어 \(composition) · 직접 고친 번역 \(preserved)개 보존 · 최신 \(reused)개 재사용 · 갱신 \(refreshed)개" + notes.map { " · " + $0 }.joined() + " · 원문은 숨긴 트랙에 유지됩니다." + heldNote
                     productivityStatus = message
                     if let first = translated.first { selectClip(first.id); seek(first.start.seconds) }
                 }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "번역 취소됨 · 원문과 기존 번역을 유지합니다." }
-                else { translationFailureAttempts.merge(attempted, uniquingKeysWith: { _, new in new }); self.error = error.localizedDescription; message = "번역 실패 · 원문과 기존 번역을 유지합니다." }
+                if Task.isCancelled { message = UIL10n.text("번역 취소됨 · 원문과 기존 번역을 유지합니다.") }
+                else { translationFailureAttempts.merge(attempted, uniquingKeysWith: { _, new in new }); self.error = error.localizedDescription; message = UIL10n.text("번역 실패 · 원문과 기존 번역을 유지합니다.") }
                 productivityStatus = message
             }
         }
@@ -675,7 +728,7 @@ extension EditorModel {
     /// Re-check uses the captured expectation of the completed movie, not changed source media.
     func recheckLastExport() {
         guard !isExporting, let request = lastExportedRequest, let expectation = lastExportExpectation,
-              FileManager.default.fileExists(atPath: request.url.path) else { error = "다시 검사할 최근 출력 파일이 없습니다."; return }
+              FileManager.default.fileExists(atPath: request.url.path) else { error = UIL10n.text("다시 검사할 최근 출력 파일이 없습니다."); return }
         let attemptID = UUID(); activeExportID = attemptID; activeExportPhase = .quality; isExporting = true
         lastQualityReport = nil; lastQualityReportURL = nil
         exportTask = Task {
@@ -738,13 +791,13 @@ extension EditorModel {
             guard before[id] != after[id] else { return nil }
             return CaptionProposalChange(id: id, before: before[id], after: after[id])
         }.sorted { ($0.after?.start ?? $0.before?.start ?? .zero) < ($1.after?.start ?? $1.before?.start ?? .zero) }
-        guard !changes.isEmpty else { message = "바뀌는 자막이 없습니다."; return }
+        guard !changes.isEmpty else { message = UIL10n.text("바뀌는 자막이 없습니다."); return }
         captionEditProposal = CaptionEditProposal(label: label, snapshot: project, scope: currentCaptionScope, sequence: sequence, changes: changes)
     }
     @discardableResult func applyCaptionProposal() -> Bool {
         guard !busyDocument, let proposal = captionEditProposal else { return false }
         guard project == proposal.snapshot, currentCaptionScope == proposal.scope else {
-            captionEditProposal = nil; error = "미리보기 뒤 프로젝트 또는 작업 범위가 바뀌었습니다. 변경 내용을 다시 확인하세요."; return false
+            captionEditProposal = nil; error = UIL10n.text("미리보기 뒤 프로젝트 또는 작업 범위가 바뀌었습니다. 변경 내용을 다시 확인하세요."); return false
         }
         guard perform(.replaceSequence(proposal.sequence)) else { return false }
         captionEditProposal = nil; message = "\(proposal.label) 적용 · ⌘Z로 한 번에 되돌리기"; return true
@@ -753,14 +806,14 @@ extension EditorModel {
     func previewCaptionSplit(characterOffset: Int) {
         guard !busyDocument, let id = selectedClipID,
               let entry = CaptionQuery.entries(in: project.sequence, scope: currentCaptionScope, visibleOnly: true, editableOnly: true).first(where: { $0.clip.id == id }),
-              let text = entry.clip.title?.text else { error = "편집 가능한 자막을 선택하세요."; return }
-        guard characterOffset > 0, characterOffset < text.count else { error = "문자 분할 위치는 문구의 처음과 끝 사이여야 합니다."; return }
+              let text = entry.clip.title?.text else { error = UIL10n.text("편집 가능한 자막을 선택하세요."); return }
+        guard characterOffset > 0, characterOffset < text.count else { error = UIL10n.text("문자 분할 위치는 문구의 처음과 끝 사이여야 합니다."); return }
         let boundary = text.index(text.startIndex, offsetBy: characterOffset)
         let left = String(text[..<boundary]), right = String(text[boundary...])
-        guard !left.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !right.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "분할 후 두 문구 모두 내용이 있어야 합니다."; return }
+        guard !left.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !right.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = UIL10n.text("분할 후 두 문구 모두 내용이 있어야 합니다."); return }
         // An exact translation cannot choose between two changed original sentences by itself.
         if entry.role == .original, CaptionQuery.entries(in: project.sequence, role: .translation).contains(where: { CaptionQuery.related($0.clip, to: entry.clip) }) {
-            error = "번역이 연결된 원문은 문구 분할을 보류했습니다. 원문/번역 연결을 검토한 뒤 시간 분할을 사용하세요."; return
+            error = UIL10n.text("번역이 연결된 원문은 문구 분할을 보류했습니다. 원문/번역 연결을 검토한 뒤 시간 분할을 사용하세요."); return
         }
         do {
             var candidate = EditorHistory(project: project)
@@ -786,7 +839,7 @@ extension EditorModel {
         CaptionQuery.role(of: clip) == .translation ? CaptionTranslationTracking.source(for: clip, in: project.sequence) : clip
     }
     func seekCaptionOriginal(_ clip: Clip) {
-        guard let source = captionOriginal(for: clip) else { error = "이 번역의 원문 연결이 모호하거나 사라졌습니다."; return }
+        guard let source = captionOriginal(for: clip) else { error = UIL10n.text("이 번역의 원문 연결이 모호하거나 사라졌습니다."); return }
         // Seek the displayed original's timeline instant. Its connection supplies the original file time.
         selectClip(source.id); pausePlayback(); seek(source.start.seconds)
     }

@@ -104,7 +104,7 @@ struct ProductivityCheck: Codable { let name: String; let passed: Bool; let deta
                 let speech = output.appendingPathComponent("한국어 음성.aiff")
                 let say = Process(); say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
                 say.arguments = ["-v", "Yuna", "-r", "145", "-o", speech.path, "안녕하세요. 오늘은 한국어 자동 자막을 시험합니다. 영상과 소리의 시간을 정확하게 맞춥니다. 편집한 결과를 저장하고 다시 확인합니다."]
-                try say.run(); say.waitUntilExit(); guard say.terminationStatus == 0 else { throw AudioAnalysisError("Installed Korean voice fixture failed") }
+                guard try ProbeSpeech.run(say) == 0 else { throw AudioAnalysisError("Installed Korean voice fixture failed") }
                 let transcript = try await LocalTranscription.transcribe(url: speech)
                 try JSONEncoder().encode(transcript).write(to: output.appendingPathComponent("korean-transcript.json"))
                 try SRTCodec.serialize(transcript.cues).write(to: output.appendingPathComponent("한국어 실제 인식.srt"), atomically: true, encoding: .utf8)

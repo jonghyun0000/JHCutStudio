@@ -1,5 +1,14 @@
 # Changelog
 
+
+## 0.8.0 build 11 · development preview
+
+- Review silence candidates on the timeline, including matching a selected second of room tone. Listen before applying a cut across tracks.
+- Remove or keep words and phrases with measured word times. Preview changes and restore an edit with Undo.
+- Review editing commands and open auto edit, the transcript, or shorts tools with Command-K.
+- Keep uncertain caption languages available for review after import.
+- Build from source on macOS. The macOS app installer is pending Developer ID signing, notarization, and installation testing on another Mac. The sample-project download contains media and editable projects.
+
 ## Unreleased — release preparation for 0.7.0, build 8
 
 This development changelog does not announce a signed app release. The separate `samples-0.7.0-v2` prerelease contains project/media examples, not the application. Read [release readiness](docs/RELEASE-READINESS.md) for verified scopes and remaining gates.

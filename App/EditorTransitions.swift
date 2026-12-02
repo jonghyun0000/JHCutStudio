@@ -7,8 +7,8 @@ extension EditorModel {
     /// Adds a transition between the selected main-track clip and the one after it (same overlap as the old dissolve).
     func addTransition(kind: TransitionKind, direction: TransitionDirection, seconds: Double) {
         guard !busyDocument, let (track, clip) = selected, clip.title == nil,
-              track.kind == .video || TransitionEditing.context(of: track, in: project.sequence) != nil else { error = "전환은 메인 영상 장면을 선택한 뒤 추가하세요."; return }
-        guard seconds.isFinite, seconds > 0, seconds <= 3600 else { error = "전환 길이를 확인하세요."; return }
+              track.kind == .video || TransitionEditing.context(of: track, in: project.sequence) != nil else { error = UIL10n.text("전환은 메인 영상 장면을 선택한 뒤 추가하세요."); return }
+        guard seconds.isFinite, seconds > 0, seconds <= 3600 else { error = UIL10n.text("전환 길이를 확인하세요."); return }
         let duration = frameRate.time(forFrame: max(1, Int64((seconds * frameRate.fps).rounded())))
         if perform(.addTransition(trackID: track.id, clipID: clip.id, kind: kind, direction: direction, duration: duration)) {
             message = "\(kind.label) 전환 추가 · 다음 장면이 \(String(format: "%.1f", duration.seconds))초 앞당겨져 겹칩니다 · ⌘Z로 되돌릴 수 있습니다."
@@ -42,7 +42,7 @@ extension EditorModel {
     }
     func removeTransition() {
         guard !busyDocument, let (track, _) = selected, !track.isLocked else { return }
-        if perform(.removeTransition(trackID: track.id)) { message = "전환 제거 · 원래 메인 트랙과 사용자 오디오 페이드를 유지했습니다 · ⌘Z로 되돌릴 수 있습니다." }
+        if perform(.removeTransition(trackID: track.id)) { message = UIL10n.text("전환 제거 · 원래 메인 트랙과 사용자 오디오 페이드를 유지했습니다 · ⌘Z로 되돌릴 수 있습니다.") }
     }
 
     /// Sets (or clears, with nil/empty) the entrance/exit animation of the selected title or caption.
@@ -78,7 +78,7 @@ extension EditorModel {
                 if clip != original { commands.append(.updateClip(trackID: track.id, clip: clip)) }
             }
         }
-        guard !commands.isEmpty else { message = "적용할 자막이 없습니다." + (skipped > 0 ? " (잠긴 트랙·너무 짧은 자막 \(skipped)개 제외)" : ""); return }
+        guard !commands.isEmpty else { message = UIL10n.text("적용할 자막이 없습니다.") + (skipped > 0 ? " (잠긴 트랙·너무 짧은 자막 \(skipped)개 제외)" : ""); return }
         if perform(.batch(commands)) {
             message = "자막 \(commands.count)개에 글자 애니메이션 적용" + (skipped > 0 ? " · 잠긴 트랙·너무 짧은 자막 \(skipped)개 제외" : "") + " · ⌘Z 한 번으로 되돌릴 수 있습니다."
         }

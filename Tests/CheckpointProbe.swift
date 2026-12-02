@@ -216,8 +216,8 @@ import JHCutCore
   let script = "안녕하세요. 오늘은 긴 영상의 자동 자막을 확인합니다. 첫 번째 문장은 공원에 대한 이야기입니다. 날씨가 맑아서 많은 사람들이 산책을 하고 있습니다. 두 번째 문장은 카페에 대한 이야기입니다. 따뜻한 차와 케이크를 주문했습니다. 세 번째 문장은 저녁 계획입니다. 친구와 함께 영화를 보기로 했습니다. 마지막으로 오늘 촬영한 영상을 정리하겠습니다."
   let audio = root.appendingPathComponent("long-ko.aiff")
   let say = Process(); say.executableURL = URL(fileURLWithPath: "/usr/bin/say"); say.arguments = ["-v", "Yuna", "-r", "150", "-o", audio.path, script]
-  try say.run(); say.waitUntilExit()
-  guard say.terminationStatus == 0 else { throw ProjectError("say failed") }
+  let sayStatus = try ProbeSpeech.run(say)
+  guard sayStatus == 0 else { throw ProjectError("say failed") }
   let speech = try await MediaImporter.inspect(url: audio)
   var p = Project(name: "long fixture"); p.sequence.width = 640; p.sequence.height = 360; p.assets = [speech]
   let ti = p.sequence.tracks.firstIndex { $0.kind == .audio }!

@@ -54,6 +54,19 @@ import JHCutCore
             let tailOK = trimmed.last.map { !"（［｛「『【〈《".contains($0) } ?? true
             return headOK && tailOK
         }, japanese.lineTexts.joined(separator:" | "))
+        // Korean keep-all: seen in the app on 2026-11-07 as “…많이 되 / 는 줄 알았어요.” in a shorts caption.
+        let korean = "그래도 오바를 위해서 당부형이 많이 되는 줄 알았어요. 이렇게 긴 문장도 어절 단위로만 줄을 바꿉니다."
+        var splitWords: [String] = [], lostText: [Int] = [], checkedBreaks = 0
+        for canvas in stride(from: 600.0, through: 1920.0, by: 60.0) {
+            let info = try TitlePreviewRenderer.layout(title: Title(text: korean, fontSize: 58, x: 0.5, y: 0.5, style: TextStyle(shadow: false)), canvasWidth: canvas)
+            if info.lineTexts.joined() != korean || info.wasTruncated { lostText.append(Int(canvas)) }
+            for (a, b) in zip(info.lineTexts, info.lineTexts.dropFirst()) {
+                checkedBreaks += 1
+                if !(a.last?.isWhitespace ?? true) && !(b.first?.isWhitespace ?? true) { splitWords.append("\(Int(canvas)): …\(a.suffix(3))|\(b.prefix(3))…") }
+            }
+        }
+        check("Korean wrapping keeps the full text at every width", lostText.isEmpty, "\(lostText)")
+        check("Korean captions break between words, never inside one", splitWords.isEmpty && checkedBreaks > 20, "\(checkedBreaks) breaks; inside words: " + splitWords.joined(separator: ", "))
         let fallback = Title(text:"없는 글꼴 · 日本語 emoji 👍🏽",fontName:"JHCut-Missing-Font-Stage8",fontSize:40,x:0.5,y:0.5)
         let fallbackInfo = try TitlePreviewRenderer.layout(title:fallback,canvasWidth:720)
         _ = try TitlePreviewRenderer.image(title:fallback,size:CGSize(width:720,height:720))

@@ -43,12 +43,13 @@ struct ClipInspector: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(clip.name).font(JH.Font.sectionTitle).lineLimit(2)
-                Text(track.isLocked ? "잠긴 트랙" : "\(track.name) · 슬라이더는 바로 반영 · 숫자는 Return").font(JH.Font.caption).foregroundStyle(.secondary)
+                Text(track.isLocked ? "잠긴 트랙" : "\(UIL10n.trackName(track.name)) · 슬라이더는 바로 반영 · 숫자는 Return").font(JH.Font.caption).foregroundStyle(.secondary)
                 if clip.connection != nil {
                     Text("원본과 연결됨 · 이동·트림·배속을 따라갑니다").font(JH.Font.micro)
                     Button("원본 연결 해제") { model.detachSelected() }.buttonStyle(.jhTool).disabled(track.isLocked)
                 }
                 Button("선택 구간 반복 듣기") { model.loopSelection() }.buttonStyle(.jhTool)
+                if hasSound && clip.title == nil { AutoEditCard(model: model) }
                 DisclosureGroup("시간과 길이") { timing }
                 if draft.title != nil { DisclosureGroup("자막 모양", isExpanded: $titleExpanded) { titleControls } }
                 if draft.title != nil { DisclosureGroup("글자 애니메이션") { titleAnimationControls } }
@@ -69,10 +70,22 @@ struct ClipInspector: View {
                     fadeSlider("화면 페이드 아웃", \.fadeOut)
                 }
                 if isVideoClip { DisclosureGroup("손떨림 보정") { stabilizationControls } }
+                if isVideoClip { DisclosureGroup("장면 감지") { SceneDetectionTools(model: model) } }
+                if isVideoClip && track.kind == .video { DisclosureGroup("쇼츠 후보") { ShortsTools(model: model) } }
+                if isVideoClip, let reframeAsset = clip.assetID.flatMap({ id in model.project.assets.first { $0.id == id } }) {
+                    DisclosureGroup("자동 리프레임") { ReframeTools(model: model, asset: reframeAsset, clip: clip) }
+                }
+                if clip.title == nil, track.kind == .video || track.kind == .overlay,
+                   let privacyAsset = clip.assetID.flatMap({ id in model.project.assets.first { $0.id == id } }), privacyAsset.kind == .video || privacyAsset.kind == .image {
+                    DisclosureGroup("얼굴·영역 가리기") { PrivacyTools(model: model, clip: clip, asset: privacyAsset) }
+                    if privacyAsset.kind == .video { DisclosureGroup("인물 배경 제거") { PersonCutoutTools(model: model) } }
+                }
                 if clip.title == nil && track.kind != .audio {
                     DisclosureGroup("크로마키") { chromaControls }
                     DisclosureGroup("도형 마스크") { maskControls }
                     DisclosureGroup("색 보정과 크롭") { colorControls }
+                    DisclosureGroup("색 맞추기") { ColorMatchTools(model: model, clip: clip) }
+                    DisclosureGroup("비디오 스코프") { ScopeTools(model: model) }
                 }
                 Button("입력한 숫자 적용") { apply() }.buttonStyle(.jhPrimary).frame(maxWidth: .infinity).disabled(track.isLocked)
                 DisclosureGroup("키프레임") { keyframeControls }
@@ -433,7 +446,7 @@ struct ClipInspector: View {
                 Picker("방향", selection: $newTransitionDirection) { ForEach(TransitionDirection.allCases, id: \.self) { Text($0.label).tag($0) } }
             }
             HStack { Text("길이"); Spacer(); Text(String(format: "%.1f초", newTransitionSeconds)).monospacedDigit() }.font(JH.Font.caption)
-            Slider(value: $newTransitionSeconds, in: 0.2...2.0, step: 0.1).controlSize(.small)
+            Slider(value: $newTransitionSeconds.snapped(0.1), in: 0.2...2.0).controlSize(.small)
             Button("전환 추가") { model.addTransition(kind: newTransitionKind, direction: newTransitionDirection, seconds: newTransitionSeconds) }
                 .buttonStyle(.jhTool).disabled(track.isLocked || model.busyDocument)
         }
@@ -569,12 +582,12 @@ struct ClipInspector: View {
     private func loadTransform(_ t: ClipTransform) { x = String(t.x); y = String(t.y); scale = String(t.scale); rotation = String(t.rotation); draft.transform = t }
     private func loadFrame(_ frame: TransformKeyframe) { loadTransform(frame.transform); draft.volume = frame.volume; interpolation = frame.interpolation; selectedKeyTime = frame.time; keySelectionPlayhead = model.playhead }
     private func readTransform() -> ClipTransform? {
-        guard let px = Double(x), let py = Double(y), let sc = Double(scale), let rot = Double(rotation), [px, py, sc, rot].allSatisfy(\.isFinite) else { model.error = "배치에 올바른 숫자를 입력하세요."; return nil }
+        guard let px = Double(x), let py = Double(y), let sc = Double(scale), let rot = Double(rotation), [px, py, sc, rot].allSatisfy(\.isFinite) else { model.error = UIL10n.text("배치에 올바른 숫자를 입력하세요."); return nil }
         var t = draft.transform; t.x = px; t.y = py; t.scale = sc; t.rotation = rot; return t
     }
     private func addKeyframe() {
         guard let t = readTransform() else { return }
-        guard (selectedKeyTime != nil && keySelectionPlayhead == model.playhead) || (model.playhead >= clip.start.seconds && model.playhead <= clip.end.seconds) else { model.error = "플레이헤드를 선택한 클립 안으로 옮기세요."; return }
+        guard (selectedKeyTime != nil && keySelectionPlayhead == model.playhead) || (model.playhead >= clip.start.seconds && model.playhead <= clip.end.seconds) else { model.error = UIL10n.text("플레이헤드를 선택한 클립 안으로 옮기세요."); return }
         let rounded = frames(model.playhead - clip.start.seconds)
         let local = keySelectionPlayhead == model.playhead ? (selectedKeyTime ?? max(.zero, min(clip.duration, rounded))) : max(.zero, min(clip.duration, rounded))
         var value = clip; var frames = value.keyframes ?? []
@@ -582,8 +595,8 @@ struct ClipInspector: View {
         value.keyframes = frames.sorted { $0.time < $1.time }; model.perform(.updateClip(trackID: track.id, clip: value))
     }
     private func apply() {
-        guard let s = Double(start), let src = Double(source), let d = Double(duration), [s, src, d].allSatisfy(\.isFinite), let transform = readTransform() else { model.error = "올바른 숫자를 입력하세요."; return }
-        guard [s, src, d].allSatisfy({ abs($0) < 86400 }) else { model.error = "24시간 미만 타임라인만 지원합니다."; return }
+        guard let s = Double(start), let src = Double(source), let d = Double(duration), [s, src, d].allSatisfy(\.isFinite), let transform = readTransform() else { model.error = UIL10n.text("올바른 숫자를 입력하세요."); return }
+        guard [s, src, d].allSatisfy({ abs($0) < 86400 }) else { model.error = UIL10n.text("24시간 미만 타임라인만 지원합니다."); return }
         // Unrelated style/volume edits must retain exact rational source/timeline times.
         let newStart = start == String(format: "%.4f", clip.start.seconds) ? clip.start : frames(s)
         let newSource = temporal ? (source == String(format: "%.4f", clip.sourceStart.seconds) ? clip.sourceStart : MediaTime(seconds: src)) : .zero
@@ -591,7 +604,7 @@ struct ClipInspector: View {
         var candidate = draft
         candidate.transform = transform
         if candidate.title != nil {
-            guard let size = Double(titleSize), let tx = Double(titleX), let ty = Double(titleY), [size, tx, ty].allSatisfy(\.isFinite) else { model.error = "제목 크기와 위치를 확인하세요."; return }
+            guard let size = Double(titleSize), let tx = Double(titleX), let ty = Double(titleY), [size, tx, ty].allSatisfy(\.isFinite) else { model.error = UIL10n.text("제목 크기와 위치를 확인하세요."); return }
             candidate.title?.fontSize = size; candidate.title?.x = tx; candidate.title?.y = ty
         }
         do {

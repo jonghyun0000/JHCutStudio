@@ -16,14 +16,14 @@ extension EditorModel {
     /// stores it on the clip in one undo step. Strength and smoothing already set are kept.
     func analyzeStabilization() {
         guard !busyDocument else { return }
-        guard let (track, clip, asset) = stabilizableSelection else { error = "손떨림 보정은 선택한 영상 클립에만 쓸 수 있습니다."; return }
-        guard !track.isLocked else { error = "잠긴 트랙의 클립은 분석 결과를 저장할 수 없습니다. 잠금을 해제하세요."; return }
+        guard let (track, clip, asset) = stabilizableSelection else { error = UIL10n.text("손떨림 보정은 선택한 영상 클립에만 쓸 수 있습니다."); return }
+        guard !track.isLocked else { error = UIL10n.text("잠긴 트랙의 클립은 분석 결과를 저장할 수 없습니다. 잠금을 해제하세요."); return }
         guard clip.sourceDuration.seconds <= StabilizationAnalyzer.maximumSeconds else {
             error = "손떨림 분석은 클립당 \(Int(StabilizationAnalyzer.maximumSeconds / 60))분까지 가능합니다. 클립을 나눈 뒤 각각 분석하세요."; return
         }
         let snapshot = project, baseSnapshot = mediaBaseURL, documentSnapshot = documentURL, url = asset.resolvedURL(relativeTo: mediaBaseURL), previous = clip.stabilization
         pausePlayback(); stopAudition(); error = nil
-        productivityBusy = true; productivityStatus = "손떨림 분석 중 · 0%"
+        productivityBusy = true; productivityStatus = UIL10n.text("손떨림 분석 중 · 0%")
         let begun = Date()
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
@@ -46,8 +46,8 @@ extension EditorModel {
                 }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "손떨림 분석 취소됨 · 클립은 바뀌지 않았습니다." }
-                else { self.error = error.localizedDescription; message = "손떨림 분석 실패 · 클립은 바뀌지 않았습니다." }
+                if Task.isCancelled { message = UIL10n.text("손떨림 분석 취소됨 · 클립은 바뀌지 않았습니다.") }
+                else { self.error = error.localizedDescription; message = UIL10n.text("손떨림 분석 실패 · 클립은 바뀌지 않았습니다.") }
                 productivityStatus = message
             }
         }
@@ -57,7 +57,7 @@ extension EditorModel {
     func removeStabilization() {
         guard !busyDocument, let (track, clip, _) = stabilizableSelection, clip.stabilization != nil, !track.isLocked else { return }
         var value = clip; value.stabilization = nil
-        if perform(.updateClip(trackID: track.id, clip: value)) { message = "손떨림 보정을 제거했습니다. 원본 화면으로 돌아갑니다." }
+        if perform(.updateClip(trackID: track.id, clip: value)) { message = UIL10n.text("손떨림 보정을 제거했습니다. 원본 화면으로 돌아갑니다.") }
     }
 
     static func describeStabilization(_ data: StabilizationData, elapsed: Double? = nil) -> String {

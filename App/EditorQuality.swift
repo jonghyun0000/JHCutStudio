@@ -27,15 +27,15 @@ extension EditorModel {
         guard !busyDocument, let (_, clip, asset) = selectedSpeechClips.first else { return }
         let captions = sourceTimedCaptions(for: clip)
         let humanJSON = referenceURL?.pathExtension.lowercased() == "json"
-        guard humanJSON || !captions.isEmpty else { error = "평가할 원문 자막이 없습니다. 먼저 이 클립의 자동 자막을 만드세요."; return }
+        guard humanJSON || !captions.isEmpty else { error = UIL10n.text("평가할 원문 자막이 없습니다. 먼저 이 클립의 자동 자막을 만드세요."); return }
         let languages = CaptionQuery.entries(in:project.sequence,role:.original).map(\.clip).filter { $0.connection?.parentID == clip.id || $0.connection == nil && $0.start >= clip.start && $0.end <= clip.end }.compactMap { $0.captionMetadata?.language }
         if humanJSON,Set(languages.filter { ["ko","ja","en"].contains($0) }).count > 1 {
-            error="선택 구간의 원문 언어가 섞여 있습니다. 단일 언어 검수 정답으로 채점하지 않습니다. 구간과 원문 언어를 확인하세요."
+            error=UIL10n.text("선택 구간의 원문 언어가 섞여 있습니다. 단일 언어 검수 정답으로 채점하지 않습니다. 구간과 원문 언어를 확인하세요.")
             evaluationAttemptState="unscored";evaluationAttemptReason=error;evaluationRetainedPrevious=true;return
         }
         let language = Dictionary(grouping: languages, by: { $0 }).max { $0.value.count < $1.value.count }?.key ?? speechOptions.language
         let media = asset.resolvedURL(relativeTo: mediaBaseURL)
-        guard let sourceEnd=try? clip.sourceStart.adding(clip.sourceDuration),sourceEnd > clip.sourceStart else { error="평가할 원본 범위가 올바르지 않습니다.";return }
+        guard let sourceEnd=try? clip.sourceStart.adding(clip.sourceDuration),sourceEnd > clip.sourceStart else { error=UIL10n.text("평가할 원본 범위가 올바르지 않습니다.");return }
         let range = clip.sourceStart.seconds...sourceEnd.seconds
         let sourceFile = URL(fileURLWithPath:asset.path).lastPathComponent
         let folder = reportsDirectory, title = "\(project.name) · \(clip.name)", duration = asset.duration.seconds
@@ -79,7 +79,7 @@ extension EditorModel {
                 let report=result.report
                 try Task.checkCancellation()
                 guard project == snapshot,try MediaFingerprintCache.stat(media) == sourceStamp,try result.referenceURL.map({ try MediaFingerprintCache.stat($0) }) == result.referenceStamp else { throw ProjectError("평가 중 프로젝트·원본·대본이 바뀌었습니다. 다시 평가하세요.") }
-                productivityStatus="평가 보고서 저장 중…"
+                productivityStatus=UIL10n.text("평가 보고서 저장 중…")
                 let writer=Task.detached(priority:.utility) { try TranscriptEvaluation.write(report,title:title,to:folder,name:name) }
                 let files=try await withTaskCancellationHandler(operation:{ try await writer.value },onCancel:{ writer.cancel() });generated=files
                 try Task.checkCancellation()
@@ -92,22 +92,22 @@ extension EditorModel {
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
                 evaluationRetainedPrevious=true
-                if Task.isCancelled || error is CancellationError { evaluationAttemptState="cancelled";evaluationAttemptReason="취소됨 · 이전 완료 결과 보존";message="정확도 평가 취소됨 · 이전 완료 결과를 보존했습니다.";productivityStatus=message }
-                else { evaluationAttemptState="unscored";evaluationAttemptReason=error.localizedDescription;self.error=error.localizedDescription;productivityStatus="정확도 평가 실패 · 이전 완료 결과 보존" }
+                if Task.isCancelled || error is CancellationError { evaluationAttemptState="cancelled";evaluationAttemptReason="취소됨 · 이전 완료 결과 보존";message=UIL10n.text("정확도 평가 취소됨 · 이전 완료 결과를 보존했습니다.");productivityStatus=message }
+                else { evaluationAttemptState="unscored";evaluationAttemptReason=error.localizedDescription;self.error=error.localizedDescription;productivityStatus=UIL10n.text("정확도 평가 실패 · 이전 완료 결과 보존") }
             }
         }
     }
 
     func chooseReferenceAndEvaluate() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.plainText, .init(filenameExtension: "srt")!]
-        panel.message = "일반 대본 비교(.srt/.txt)입니다. 검수자·원본 SHA·revision 확인 없이 문구만 비교합니다."
+        panel.message = UIL10n.text("일반 대본 비교(.srt/.txt)입니다. 검수자·원본 SHA·revision 확인 없이 문구만 비교합니다.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         evaluateSelectedCaptions(referenceURL: url)
     }
 
     func chooseHumanReferenceAndEvaluate() {
         let panel=NSOpenPanel();panel.allowedContentTypes=[.json]
-        panel.message="실제 청취 검수 JSON을 선택하세요. 원본 전체 SHA·원본 구간·언어·검수 revision을 확인합니다."
+        panel.message=UIL10n.text("실제 청취 검수 JSON을 선택하세요. 원본 전체 SHA·원본 구간·언어·검수 revision을 확인합니다.")
         guard panel.runModal() == .OK,let url=panel.url else { return }
         evaluateSelectedCaptions(referenceURL:url)
     }
@@ -148,7 +148,7 @@ extension EditorModel {
                 commands.append(.updateClip(trackID: track.id, clip: clip))
             }
         }
-        guard !commands.isEmpty else { message = "언어를 바꿀 원문 자막을 선택하세요. 잠긴 트랙과 번역 자막은 바꾸지 않습니다."; return }
+        guard !commands.isEmpty else { message = UIL10n.text("언어를 바꿀 원문 자막을 선택하세요. 잠긴 트랙과 번역 자막은 바꾸지 않습니다."); return }
         if perform(.batch(commands)) { message = "자막 \(commands.count)개 언어를 \(CaptionLanguage(rawValue: language)!.label)(으)로 지정 · 다시 번역하면 반영됩니다." }
     }
     /// Returns detection to automatic for the given captions (clears the manual flag).
@@ -173,6 +173,30 @@ extension EditorModel {
     var captionsNeedingLanguageReview: [Clip] {
         captionClips.filter { $0.captionMetadata?.translatedFrom == nil && $0.captionMetadata?.languageNeedsReview == true && $0.captionMetadata?.languageManual != true }
     }
+    /// The language most confirmed originals of the same source clips use: the one-click choice for
+    /// sentences that translation left in the original. Nil when nothing is waiting.
+    var suggestedLanguageForHeldCaptions: String? {
+        let held = captionsNeedingLanguageReview
+        guard !held.isEmpty else { return nil }
+        let parents = Set(held.compactMap { $0.connection?.parentID })
+        let heldIDs = Set(held.map(\.id))
+        let confirmed = captionClips.filter { clip in
+            clip.captionMetadata?.translatedFrom == nil && !heldIDs.contains(clip.id)
+                && (parents.isEmpty || clip.connection.map { parents.contains($0.parentID) } == true)
+        }
+        let counts = Dictionary(grouping: confirmed.compactMap { $0.captionMetadata?.language }, by: { $0 }).mapValues(\.count)
+        let best = counts.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key
+        let fallback = held.compactMap { $0.captionMetadata?.clipLanguage ?? $0.captionMetadata?.language }.first
+        return [best, fallback].compactMap { $0 }.first { CaptionLanguage(rawValue: $0) != nil }
+    }
+    /// Confirms the language of every caption that translation left in the original, then translates
+    /// again. Setting the language is one Undo step and the translation is another.
+    func confirmHeldCaptions(as language: String) {
+        let ids = Set(captionsNeedingLanguageReview.map(\.id))
+        guard !ids.isEmpty, !busyDocument, CaptionLanguage(rawValue: language) != nil else { return }
+        setCaptionLanguage(ids, to: language)
+        translateCaptionTracks()
+    }
 }
 
 // MARK: - Speakers (upgrade 4)
@@ -182,15 +206,15 @@ extension EditorModel {
     /// caption times and connections are untouched. One undo step.
     func separateSpeakers() {
         guard !busyDocument, let (_, clip, asset) = selectedSpeechClips.first else { return }
-        guard channelSpeakerMappingConfirmed else { speakerStatus = "화자 구분 불확실 · 채널의 음성/음악과 인물은 음량만으로 확인할 수 없습니다. 원본별 마이크 배치를 확인하세요."; message = speakerStatus; return }
+        guard channelSpeakerMappingConfirmed else { speakerStatus = UIL10n.text("화자 구분 불확실 · 채널의 음성/음악과 인물은 음량만으로 확인할 수 없습니다. 원본별 마이크 배치를 확인하세요."); message = speakerStatus; return }
         error = nil
         let captions = project.sequence.tracks.filter { $0.kind == .title && !$0.isLocked }.flatMap { track in
             track.clips.filter { $0.connection?.parentID == clip.id && $0.captionMetadata?.translatedFrom == nil }.map { (track.id, $0) }
         }
-        guard !captions.isEmpty else { error = "화자를 나눌 원문 자막이 없습니다. 먼저 자동 자막을 만드세요."; return }
+        guard !captions.isEmpty else { error = UIL10n.text("화자를 나눌 원문 자막이 없습니다. 먼저 자동 자막을 만드세요."); return }
         let ranges = captions.map { $0.1.connection!.sourceStart.seconds...($0.1.connection!.sourceStart + $0.1.connection!.sourceDuration).seconds }
         let snapshot = project, url = asset.resolvedURL(relativeTo: mediaBaseURL)
-        productivityBusy = true; productivityStatus = "채널별 음량으로 화자 구분 중…"
+        productivityBusy = true; productivityStatus = UIL10n.text("채널별 음량으로 화자 구분 중…")
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
             defer { finishAsyncJob(ticket) }
@@ -225,17 +249,17 @@ extension EditorModel {
                 speakerStatus = result.message; message = result.message
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "화자 구분 취소됨" } else { self.error = error.localizedDescription } }
+                if Task.isCancelled { message = UIL10n.text("화자 구분 취소됨") } else { self.error = error.localizedDescription } }
         }
     }
 
     /// Renames/recolours one speaker and restyles every caption of that speaker. One undo step.
     func updateSpeaker(_ id: String, name: String, colorHex: String) {
         let hex = colorHex.trimmingCharacters(in: CharacterSet(charactersIn: "# ")).uppercased()
-        guard !busyDocument, !name.trimmingCharacters(in: .whitespaces).isEmpty, hex.count == 6, hex.allSatisfy(\.isHexDigit) else { error = "화자 이름과 6자리 색상(RRGGBB)을 입력하세요."; return }
+        guard !busyDocument, !name.trimmingCharacters(in: .whitespaces).isEmpty, hex.count == 6, hex.allSatisfy(\.isHexDigit) else { error = UIL10n.text("화자 이름과 6자리 색상(RRGGBB)을 입력하세요."); return }
         var sequence = SpeakerEditing.migrating(project.sequence)
         guard var profiles = sequence.speakers, let index = profiles.firstIndex(where: { $0.id == id }) else { return }
-        guard !sequence.tracks.contains(where: { $0.isLocked && $0.clips.contains { $0.captionMetadata?.speaker == id } }) else { error = "화자의 자막 트랙 잠금을 해제하세요."; return }
+        guard !sequence.tracks.contains(where: { $0.isLocked && $0.clips.contains { $0.captionMetadata?.speaker == id } }) else { error = UIL10n.text("화자의 자막 트랙 잠금을 해제하세요."); return }
         profiles[index].name = name; profiles[index].colorHex = hex
         for ti in sequence.tracks.indices where sequence.tracks[ti].kind == .title && !sequence.tracks[ti].isLocked {
             for ci in sequence.tracks[ti].clips.indices where sequence.tracks[ti].clips[ci].captionMetadata?.speaker == id {
@@ -265,7 +289,7 @@ extension EditorModel {
             if let target { sequence.tracks[target].clips += clips; sequence.tracks[target].clips.sort { $0.start < $1.start }; sequence.tracks[target].name = "화자 · " + profile.name }
             else { sequence.tracks.append(Track(name: "화자 · " + profile.name, kind: .title, clips: clips.sorted { $0.start < $1.start })) }
         }
-        guard moved > 0 else { message = "이동할 화자 자막이 없습니다. 숨김·잠금 자막은 유지합니다."; return }
+        guard moved > 0 else { message = UIL10n.text("이동할 화자 자막이 없습니다. 숨김·잠금 자막은 유지합니다."); return }
         if perform(.replaceSequence(sequence)) { message = "화자별 트랙으로 \(moved)개 이동 · 시간과 연결 유지" }
     }
 }
@@ -277,7 +301,7 @@ extension EditorModel {
     /// unedited automatic captions; hand-corrected ones are kept. One undo step.
     func transcribeSpeakersByChannel() {
         guard !busyDocument, transcriptionReady, let (_, clip, asset) = selectedSpeechClips.first else { return }
-        guard channelSpeakerMappingConfirmed else { speakerStatus = "화자 구분 불확실 · 원본별 마이크 배치를 먼저 확인하세요. 음악 채널은 화자로 추정하지 않습니다."; message = speakerStatus; return }
+        guard channelSpeakerMappingConfirmed else { speakerStatus = UIL10n.text("화자 구분 불확실 · 원본별 마이크 배치를 먼저 확인하세요. 음악 채널은 화자로 추정하지 않습니다."); message = speakerStatus; return }
         error = nil
         let snapshot = project, url = asset.resolvedURL(relativeTo: mediaBaseURL), base = speechOptions
         let useCheckpoints = useSpeechCheckpoints, windowSeconds = speechWindowSeconds
@@ -286,7 +310,7 @@ extension EditorModel {
         let configuration = WhisperConfiguration(modelSpec: speechModelSpec)
         let preset = allTitlePresets.first(where: { $0.id == transcriptionPresetID }) ?? TitlePreset.builtIns[0]
         let style = TitleSizing.title(for: preset, width: snapshot.sequence.width, height: snapshot.sequence.height)
-        pausePlayback(); productivityBusy = true; transcriptionActive = true; productivityStatus = "채널 구성 확인 중…"
+        pausePlayback(); productivityBusy = true; transcriptionActive = true; productivityStatus = UIL10n.text("채널 구성 확인 중…")
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
             defer { if ownsAsyncJob(ticket) { transcriptionActive = false; finishAsyncJob(ticket); refreshCheckpointSummaries() } }
@@ -295,7 +319,7 @@ extension EditorModel {
                 let sourceStamp = try MediaFingerprintCache.stat(url)
                 let layout = try await SpeakerSeparation.channelLayout(url: url, sourceStart: clip.sourceStart, duration: clip.sourceDuration)
                 try validateAsyncJob(ticket)
-                guard layout.channels > 1 else { speakerStatus = "모노 음성이라 채널별 화자 인식을 할 수 없습니다."; message = speakerStatus; return }
+                guard layout.channels > 1 else { speakerStatus = UIL10n.text("모노 음성이라 채널별 화자 인식을 할 수 없습니다."); message = speakerStatus; return }
                 guard layout.isSeparated else {
                     speakerStatus = String(format: "화자 구분 불확실 · 채널이 분리된 녹음이 아닙니다(활성 채널 %d개, 채널 간 상관 %.2f). 채널별 인식을 하지 않았습니다.", layout.activeChannels.count, layout.maxCorrelation)
                     message = speakerStatus; return
@@ -354,7 +378,7 @@ extension EditorModel {
                 }
                 try Task.checkCancellation()
                 guard try MediaFingerprintCache.stat(url) == sourceStamp else { throw ProjectError("채널 인식 중 원본 미디어가 변경되었습니다.") }
-                guard !captions.isEmpty else { speakerStatus = "화자 구분 불확실 · 인식된 말소리가 없어 기존 자막을 유지했습니다."; message = speakerStatus; return }
+                guard !captions.isEmpty else { speakerStatus = UIL10n.text("화자 구분 불확실 · 인식된 말소리가 없어 기존 자막을 유지했습니다."); message = speakerStatus; return }
                 guard project == snapshot else { throw ProjectError("인식 중 프로젝트가 변경되었습니다. 다시 실행하세요.") }
                 try await checkpointAsyncJob(ticket, "speakerASR.beforeApply")
                 guard try MediaFingerprintCache.stat(url) == sourceStamp else { throw ProjectError("인식 원본이 변경되었습니다.") }
@@ -381,7 +405,7 @@ extension EditorModel {
                 }
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "채널별 인식 취소됨 · 기존 자막 유지" } else { self.error = error.localizedDescription } }
+                if Task.isCancelled { message = UIL10n.text("채널별 인식 취소됨 · 기존 자막 유지") } else { self.error = error.localizedDescription } }
         }
     }
 }
@@ -407,7 +431,7 @@ extension EditorModel {
         guard !busyDocument, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let first = speakerSelectedOriginals.first else { return }
         var sequence = SpeakerEditing.migrating(project.sequence)
         let scope = SpeakerIdentity.sourceID(for: first.clip, in: sequence)
-        guard speakerSelectedOriginals.allSatisfy({ SpeakerIdentity.sourceID(for: $0.clip, in: sequence) == scope }) else { error = "같은 원본의 자막을 선택하세요."; return }
+        guard speakerSelectedOriginals.allSatisfy({ SpeakerIdentity.sourceID(for: $0.clip, in: sequence) == scope }) else { error = UIL10n.text("같은 원본의 자막을 선택하세요."); return }
         let id = SpeakerIdentity.manual(sourceID: scope)
         sequence.speakers = (sequence.speakers ?? []) + [SpeakerProfile(id: id, name: name, colorHex: "FFFFFF")]
         do { sequence = try SpeakerEditing.assigning(id, to: Set(speakerSelectedOriginals.map { $0.clip.id }), in: sequence); _ = perform(.replaceSequence(sequence)) }
@@ -415,7 +439,7 @@ extension EditorModel {
     }
     func mergeSpeakers(_ from: String, into to: String) {
         guard !busyDocument else { return }
-        do { let sequence = try SpeakerEditing.merging(from, into: to, in: project.sequence); if perform(.replaceSequence(sequence)) { message = "같은 원본의 화자 합침 · ⌘Z로 복원" } }
+        do { let sequence = try SpeakerEditing.merging(from, into: to, in: project.sequence); if perform(.replaceSequence(sequence)) { message = UIL10n.text("같은 원본의 화자 합침 · ⌘Z로 복원") } }
         catch { self.error = error.localizedDescription }
     }
 }
@@ -439,7 +463,7 @@ extension EditorModel {
         let targets = batchEditableCaptions
         let hidden = CaptionQuery.entries(in: project.sequence, scope: currentCaptionScope).filter { selectedClipIDs.contains($0.clip.id) && (!$0.isVisible || $0.track.isLocked) }.count
         guard !targets.isEmpty else { error = hidden > 0 ? "선택한 자막이 모두 숨기거나 잠근 트랙에 있어 바꾸지 않았습니다." : "일괄 편집할 자막을 선택하세요."; return false }
-        guard !change.isEmpty || fitSafeArea else { message = "바꿀 항목을 입력하세요."; return false }
+        guard !change.isEmpty || fitSafeArea else { message = UIL10n.text("바꿀 항목을 입력하세요."); return false }
         var commands: [EditCommand] = [], fitted = 0, unfit = 0
         do {
             for (track, original) in targets {
@@ -481,7 +505,7 @@ extension EditorModel {
     }
 
     func addGlossaryEntry(_ entry: GlossaryEntry) {
-        guard !entry.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "용어집 원문을 입력하세요."; return }
+        guard !entry.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = UIL10n.text("용어집 원문을 입력하세요."); return }
         var entries = glossaryEntries
         if let index = entries.firstIndex(where: { $0.source == entry.source && $0.sourceLanguage == entry.sourceLanguage && $0.targetLanguage == entry.targetLanguage }) {
             var replaced = entry; replaced.id = entries[index].id; entries[index] = replaced
@@ -502,7 +526,7 @@ extension EditorModel {
             guard fields.count == 2, !fields[0].isEmpty, !entries.contains(where: { $0.source == fields[0] && $0.sourceLanguage == nil && $0.targetLanguage == nil }) else { continue }
             entries.append(GlossaryEntry(source: fields[0], target: fields[1])); added += 1
         }
-        guard added > 0 else { message = "옮길 새 용어가 없습니다."; return }
+        guard added > 0 else { message = UIL10n.text("옮길 새 용어가 없습니다."); return }
         if setGlossary(entries) { translationGlossaryText = ""; message = "빠른 용어집 \(added)개를 프로젝트 용어집으로 옮겼습니다." }
     }
 }
@@ -516,7 +540,7 @@ extension EditorModel {
         guard !busyDocument, !sources.isEmpty else { return }
         let snapshot = project
         let base = mediaBaseURL, fingerprints = mediaFingerprints, channel = speechOptions.channel, policy = voiceActivityPolicy
-        productivityBusy = true; productivityStatus = "말소리 구간 분석 중…"; error = nil
+        productivityBusy = true; productivityStatus = UIL10n.text("말소리 구간 분석 중…"); error = nil
         let ticket = beginAsyncJob(.productivity)
         productivityTask = Task {
             defer { finishAsyncJob(ticket) }
@@ -558,7 +582,7 @@ extension EditorModel {
                 productivityStatus = message
             } catch {
                 guard ownsAsyncJob(ticket) else { return }
-                if Task.isCancelled { message = "말소리 분석 취소됨" } else { self.error = error.localizedDescription }
+                if Task.isCancelled { message = UIL10n.text("말소리 분석 취소됨") } else { self.error = error.localizedDescription }
                 productivityStatus = message
             }
         }
@@ -585,7 +609,7 @@ extension EditorModel {
     func copyDiagnostics() {
         guard let report = diagnostics else { return }
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report.text, forType: .string)
-        message = "진단 정보를 복사했습니다. 문의할 때 붙여 넣으세요(개인 파일 내용은 포함되지 않습니다)."
+        message = UIL10n.text("진단 정보를 복사했습니다. 문의할 때 붙여 넣으세요(개인 파일 내용은 포함되지 않습니다).")
     }
     func openTranslationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension") { NSWorkspace.shared.open(url) }
@@ -597,14 +621,14 @@ extension EditorModel {
     }
     /// Backs up the saved document. Unsaved changes are not included, so the user is told to save first.
     func createProjectBackup() {
-        guard let url = documentURL else { error = "먼저 프로젝트를 저장한 뒤 백업하세요."; return }
+        guard let url = documentURL else { error = UIL10n.text("먼저 프로젝트를 저장한 뒤 백업하세요."); return }
         let excludesUnsaved = dirty
         do {
             let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev"
             let folder = try ProjectBackup.create(documentURL: url, root: backupRoot, appVersion: version, unsavedChangesPresent: excludesUnsaved)
             refreshBackups()
             message = "프로젝트 백업 완료 · 마지막 저장본 · " + (excludesUnsaved ? "미저장 변경 제외 · " : "미저장 변경 없음 · ") + "원본 미디어 미포함 · \(folder.lastPathComponent)"
-        } catch { self.error = "백업 실패: " + error.localizedDescription }
+        } catch { self.error = UIL10n.text("백업 실패: ") + error.localizedDescription }
     }
     func restoreBackup(_ entry: ProjectBackup.Entry) {
         do {
@@ -612,6 +636,6 @@ extension EditorModel {
             let missing = ProjectBackup.missingMedia(entry)
             openRestored(project, baseURL: URL(fileURLWithPath: entry.manifest.originalPath),
                          note: entry.manifest.scopeSummary + " · 백업에서 복원 · 새 문서로 열었습니다. 기존 파일은 그대로이며 ‘다른 이름으로 저장’하세요." + (missing.isEmpty ? "" : " · 찾을 수 없는 미디어 \(missing.count)개(다시 연결 필요)"))
-        } catch { self.error = "복원 실패: " + error.localizedDescription }
+        } catch { self.error = UIL10n.text("복원 실패: ") + error.localizedDescription }
     }
 }

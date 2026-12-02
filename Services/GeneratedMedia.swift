@@ -11,7 +11,7 @@ import Darwin
 // changed bytes, unreadable references) is shown as uncertain and is never touched.
 
 public enum GeneratedMediaPurpose: String, Codable, CaseIterable, Sendable {
-    case freezeFrame, reversed, sdrCopy, audioExtract, mix
+    case freezeFrame, reversed, sdrCopy, audioExtract, mix, voiceCleanup, personCutout
     public var label: String {
         switch self {
         case .freezeFrame: return "정지 화면"
@@ -19,6 +19,8 @@ public enum GeneratedMediaPurpose: String, Codable, CaseIterable, Sendable {
         case .sdrCopy: return "SDR 변환 사본"
         case .audioExtract: return "추출한 오디오"
         case .mix: return "완성 믹스"
+        case .voiceCleanup: return "음성 정리 사본"
+        case .personCutout: return "인물 배경 제거 사본"
         }
     }
 }

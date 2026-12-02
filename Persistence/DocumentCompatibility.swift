@@ -24,7 +24,7 @@ enum DocumentCompatibility {
         case "Sequence": allowed = "id name width height frameRate colorSpace tracks markers speakers"
         case "MediaAsset": allowed = "id name path relativePath bookmark kind duration width height hasAudio codec colorInfo supported issue provenance contentHash"
         case "Track": allowed = "id name kind clips isMuted isHidden isLocked syncLocked transitionContext"
-        case "Clip": allowed = "id name assetID start sourceStart duration volume transform title playbackRate visual fadeIn fadeOut audioFadeIn audioFadeOut keyframes connection lineageID ducking captionMetadata captionRole captionGroupID captionHidden stabilization transition titleAnimation transitionAudioFades blendMode"
+        case "Clip": allowed = "id name assetID start sourceStart duration volume transform title playbackRate visual fadeIn fadeOut audioFadeIn audioFadeOut keyframes connection lineageID ducking captionMetadata captionRole captionGroupID captionHidden stabilization transition titleAnimation transitionAudioFades blendMode privacyMasks wordTiming"
         case "CaptionMetadata": allowed = "language originalLanguage originalText translatedFrom generatedText clipLanguage languageOrigin languageEvidence languageConfidence languageManual languageNeedsReview speaker speakerStatus speakerManual translationStyle styleApplied glossaryApplied glossaryFailed translationRevision reviewDigest"
         case "TranslationRevision": allowed = "version sourceCaptionID sourceDigest recipeDigest"
         case "SourceLanguageObservation": allowed = "sourceStart sourceEnd language candidateLanguage confidence measuredSpeechSeconds method state reason"
@@ -37,14 +37,18 @@ enum DocumentCompatibility {
         case "TransitionContext": allowed = "originTrackID outgoingFamilyID effect"
         case "TransitionAudioFade": allowed = "ownerID start duration incoming points"
         case "TitleAnimation": allowed = "inKind outKind inSeconds outSeconds referenceDuration timeOffset timeScale"
+        case "CaptionWordTiming": allowed = "words timeOffset timeScale"
+        case "CaptionWord": allowed = "text start end"
         case "StabilizationData": allowed = "enabled strength smoothing step analyzedStart frameWidth frameHeight x y angle rejectedSteps confidence analyzedEnd"
         case "GlossaryEntry": allowed = "id source target sourceLanguage targetLanguage caseSensitive protected"
         case "Title": allowed = "text fontName fontSize colorHex x y style"
-        case "TextStyle": allowed = "strokeHex strokeWidth backgroundHex backgroundOpacity padding alignment shadow maxLines lineSpacing wrapWidthFraction"
+        case "TextStyle": allowed = "strokeHex strokeWidth backgroundHex backgroundOpacity padding alignment shadow maxLines lineSpacing wrapWidthFraction highlightHex"
         case "ClipTransform": allowed = "x y scale rotation opacity fill"
         case "VisualAdjustments": allowed = "exposure contrast saturation cropLeft cropRight cropTop cropBottom temperature tint shadows highlights lut ellipseMask greenScreen shapeMask chromaKey"
         case "ChromaKey": allowed = "version keyRed keyGreen keyBlue similarity softness spillReduction"
         case "ShapeMask": allowed = "version kind centerX centerY width height rotation feather"
+        case "PrivacyMask": allowed = "version id name effect strength shape padding enabled holdSeconds regions"
+        case "PrivacyRegion": allowed = "time centerX centerY width height"
         case "TransformKeyframe": allowed = "time transform volume interpolation"
         case "MediaTime": allowed = "value timescale"
         case "FrameRate", "PlaybackRate": allowed = "numerator denominator"
@@ -53,7 +57,7 @@ enum DocumentCompatibility {
         }
         try keys(object, allowed: allowed, path: path)
         let childTypes: [String: String] = ["translationRevision":"TranslationRevision", "languageEvidence":"SourceLanguageObservation", "captionMetadata":"CaptionMetadata", "lut":"CubeLUT", "connection":"ClipConnection", "ducking":"GainPoint", "markers":"TimelineMarker", "speakers":"SpeakerProfile", "glossary":"GlossaryEntry", "stabilization":"StabilizationData", "transition":"ClipTransition", "titleAnimation":"TitleAnimation", "analyzedStart":"MediaTime", "analyzedEnd":"MediaTime", "sourceDuration":"MediaTime", "sequence":"Sequence", "derivedSequences":"Sequence", "assets":"MediaAsset", "tracks":"Track", "clips":"Clip", "title":"Title", "style":"TextStyle", "transform":"ClipTransform", "visual":"VisualAdjustments", "keyframes":"TransformKeyframe", "frameRate":"FrameRate", "playbackRate":"PlaybackRate", "provenance":"AssetProvenance", "start":"MediaTime", "sourceStart":"MediaTime", "duration":"MediaTime", "fadeIn":"MediaTime", "fadeOut":"MediaTime", "audioFadeIn":"MediaTime", "audioFadeOut":"MediaTime", "time":"MediaTime"]
-        let newTypes = ["chromaKey": "ChromaKey", "shapeMask": "ShapeMask", "transitionContext": "TransitionContext", "effect": "ClipTransition", "transitionAudioFades": "TransitionAudioFade", "points": "GainPoint", "offset": "MediaTime"]
+        let newTypes = ["chromaKey": "ChromaKey", "shapeMask": "ShapeMask", "privacyMasks": "PrivacyMask", "regions": "PrivacyRegion", "transitionContext": "TransitionContext", "effect": "ClipTransition", "transitionAudioFades": "TransitionAudioFade", "points": "GainPoint", "offset": "MediaTime", "wordTiming": "CaptionWordTiming", "words": "CaptionWord"]
         for (key, type) in childTypes.merging(newTypes, uniquingKeysWith: { _, new in new }) {
             if let child = object[key] as? [String: Any] { try inspect(child, kind: type, path: path + "." + key) }
             if let children = object[key] as? [[String: Any]] {

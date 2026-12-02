@@ -7,6 +7,7 @@ struct EditorView: View {
     @Environment(\.locale) private var uiLocale
     @ObservedObject var model: EditorModel
     @State private var tab = "미디어"
+    @State private var commandBarVisible = false
     @State private var clipPicker = false
     @State private var mediaQuery = ""
 
@@ -31,8 +32,9 @@ struct EditorView: View {
         .alert("작업을 완료하지 못했습니다", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("확인", role: .cancel) { model.error = nil }
         } message: { VStack(alignment: .leading, spacing: 8) {
-            Text(model.error ?? "")
-            if UIL10n.language() == "en" { Text("일부 상세 진단과 고급 편집 도구는 한국어로 표시됩니다.") }
+            let shown = UIL10n.message(model.error ?? "")
+            Text(shown)
+            if UIL10n.language() == "en" && UIL10n.hasHangul(shown) { Text("일부 상세 진단과 고급 편집 도구는 한국어로 표시됩니다.") }
         } }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             Task { @MainActor in
@@ -64,6 +66,11 @@ struct EditorView: View {
                 .disabled(!model.history.canRedo || model.isExporting)
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            Button { commandBarVisible.toggle() } label: { Image(systemName: "wand.and.stars") }
+                .jhIconLabel("말로 편집하기", hint: "⌘K")
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(model.isExporting)
+                .popover(isPresented: $commandBarVisible, arrowEdge: .bottom) { CommandBarView(model: model) }
             Button { model.libraryVisible.toggle() } label: { Image(systemName: "sidebar.leading") }
                 .jhIconLabel(model.libraryVisible ? "라이브러리 접기" : "라이브러리 펼치기")
             Button { model.inspectorVisible.toggle() } label: { Image(systemName: "sidebar.trailing") }
@@ -87,6 +94,7 @@ struct EditorView: View {
             Group {
                 if tab == "미디어" { mediaTab }
                 else if tab == "자막" { CaptionsPanel(model: model) }
+                else if tab == "대본" { TranscriptPanel(model: model) }
                 else { LibraryBrowser(model: model, audioOnly: tab == "사운드").id(tab) }
             }
         }
@@ -97,7 +105,7 @@ struct EditorView: View {
 
     private var segmentedTabs: some View {
         Picker("라이브러리 구분", selection: $tab) {
-            ForEach(["미디어", "자막", "사운드", "소스"], id: \.self) { Text(UIL10n.text($0)).tag($0) }
+            ForEach(["미디어", "자막", "대본", "사운드", "소스"], id: \.self) { Text(UIL10n.text($0)).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -357,7 +365,7 @@ struct EditorView: View {
                 ForEach(model.project.sequence.tracks) { track in
                     HStack(spacing: JH.Space.s) {
                         Circle().fill(JH.Palette.track(track.kind.palette)).frame(width: 6, height: 6)
-                        Text(track.name).font(JH.Font.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(UIL10n.trackName(track.name)).font(JH.Font.caption.weight(.semibold)).foregroundStyle(.secondary)
                     }
                     .padding(.top, JH.Space.s)
                     .accessibilityAddTraits(.isHeader)
@@ -376,7 +384,7 @@ struct EditorView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text("\(clip.name), \(track.name), \(spokenTimecode(clip.start.seconds, fps: model.fps))"))
+                        .accessibilityLabel(Text("\(clip.name), \(UIL10n.trackName(track.name)), \(spokenTimecode(clip.start.seconds, fps: model.fps))"))
                     }
                 }
             }
@@ -393,23 +401,23 @@ struct EditorView: View {
                     VStack(alignment: .leading, spacing: JH.Space.xs) {
                         HStack(spacing: JH.Space.xs) {
                             Capsule().fill(JH.Palette.track(track.kind.palette)).frame(width: 3, height: 11)
-                            Text(track.name).font(JH.Font.caption.weight(.semibold)).lineLimit(1)
+                            Text(UIL10n.trackName(track.name)).font(JH.Font.caption.weight(.semibold)).lineLimit(1)
                         }
                         HStack(spacing: JH.Space.m) {
                             Button { var t = track; t.isLocked.toggle(); model.perform(.updateTrack(t)) } label: {
                                 Image(systemName: track.isLocked ? "lock.fill" : "lock.open")
                             }
-                            .jhIconLabel(UIL10n.format(track.isLocked ? "ui.track.unlock" : "ui.track.lock", track.name))
+                            .jhIconLabel(UIL10n.format(track.isLocked ? "ui.track.unlock" : "ui.track.lock", UIL10n.trackName(track.name)))
                             Button { var t = track; t.isMuted.toggle(); model.perform(.updateTrack(t)) } label: {
                                 Image(systemName: track.isMuted ? "speaker.slash.fill" : "speaker.wave.2")
                             }
-                            .jhIconLabel(UIL10n.format(track.isMuted ? "ui.track.unmute" : "ui.track.mute", track.name))
+                            .jhIconLabel(UIL10n.format(track.isMuted ? "ui.track.unmute" : "ui.track.mute", UIL10n.trackName(track.name)))
                             .disabled(track.isLocked)
                             if track.kind != .audio {
                                 Button { var t = track; t.isHidden.toggle(); model.perform(.updateTrack(t)) } label: {
                                     Image(systemName: track.isHidden ? "eye.slash" : "eye")
                                 }
-                                .jhIconLabel(UIL10n.format(track.isHidden ? "ui.track.show" : "ui.track.hide", track.name))
+                                .jhIconLabel(UIL10n.format(track.isHidden ? "ui.track.show" : "ui.track.hide", UIL10n.trackName(track.name)))
                                 .disabled(track.isLocked)
                             }
                         }
@@ -438,6 +446,7 @@ struct EditorView: View {
                 Text(UIL10n.format("ui.export.progress", Int(model.exportProgress * 100)))
                 ProgressView(value: model.exportProgress).frame(width: 150)
                     .accessibilityLabel(Text("출력 진행률"))
+                if let note = model.exportRestartNote { Text(note).lineLimit(1).foregroundStyle(.orange) }
                 Button("취소") { model.cancelExport() }.buttonStyle(.borderless)
             } else if model.productivityBusy {
                 ProgressView().controlSize(.mini)
@@ -454,7 +463,7 @@ struct EditorView: View {
                     .accessibilityLabel(Text("가져오기 진행률"))
                 if model.importTask != nil { Button("가져오기 취소") { model.cancelImport() }.buttonStyle(.borderless) }
             } else {
-                Text(UIL10n.text(model.message)).lineLimit(1)
+                Text(UIL10n.message(model.message)).lineLimit(1)
             }
             Spacer()
             Text(UIL10n.format("ui.version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")).font(JH.Font.micro).foregroundStyle(.tertiary)

@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import AVFoundation
 import ImageIO
+import CoreText
 import JHCutCore
 
 struct TimelineSurface: NSViewRepresentable {
@@ -254,8 +255,36 @@ final class TimelineCanvas: NSView {
         NSRect(x: x - 0.5, y: 9, width: 1, height: rulerHeight - 19).fill()
     }
     private func drawText(_ text: String, rect: NSRect, size: CGFloat, color: NSColor) {
-        let style = NSMutableParagraphStyle(); style.lineBreakMode = .byTruncatingTail
-        (text as NSString).draw(in: rect, withAttributes: [.font: NSFont.monospacedSystemFont(ofSize: size, weight: .medium), .foregroundColor: color, .paragraphStyle: style])
+        guard !text.isEmpty, rect.width > 0, rect.height > 0,
+              let context = NSGraphicsContext.current?.cgContext else { return }
+        // Draw the one-line label directly. The AppKit multiline typesetter can abort while
+        // repeatedly resolving the system monospaced font in a playing timeline.
+        let font = CTFontCreateWithName("Menlo" as CFString, size, nil)
+        let attributes: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+        ]
+        let firstLine = text.prefix { !$0.isNewline }
+        var line = CTLineCreateWithAttributedString(NSAttributedString(string: String(firstLine), attributes: attributes))
+        if CTLineGetTypographicBounds(line, nil, nil, nil) > rect.width {
+            let token = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributes))
+            guard let truncated = CTLineCreateTruncatedLine(line, rect.width, .end, token) else { return }
+            line = truncated
+        }
+        let oldTextMatrix = context.textMatrix, oldTextPosition = context.textPosition
+        context.saveGState()
+        defer {
+            context.restoreGState()
+            context.textMatrix = oldTextMatrix
+            context.textPosition = oldTextPosition
+        }
+        context.clip(to: rect)
+        context.translateBy(x: rect.minX, y: rect.minY + CTFontGetAscent(font))
+        context.scaleBy(x: 1, y: -1)
+        context.textMatrix = .identity
+        context.textPosition = .zero
+        context.setFillColor(color.cgColor)
+        CTLineDraw(line, context)
     }
     private func drawWaveform(_ peaks: [Float], clip: Clip, sourceDuration: Double, rect: NSRect, dimmed: Bool) {
         guard let model, !peaks.isEmpty, sourceDuration > 0, rect.width > 2 else { return }
@@ -299,7 +328,7 @@ final class TimelineCanvas: NSView {
                     for candidateTrack in model.project.sequence.tracks {
                         for candidate in candidateTrack.clips where selectedIDs.contains(candidate.id) {
                             guard !candidateTrack.isLocked else {
-                                dragClips = [:]; model.error = "선택한 클립 중 잠긴 트랙의 항목이 있습니다. 잠금을 해제한 뒤 이동하세요."
+                                dragClips = [:]; model.error = UIL10n.text("선택한 클립 중 잠긴 트랙의 항목이 있습니다. 잠금을 해제한 뒤 이동하세요.")
                                 needsDisplay = true; return
                             }
                             dragClips[candidate.id] = (candidateTrack.id, candidate)
@@ -321,7 +350,9 @@ final class TimelineCanvas: NSView {
     private func snappedDelta(_ delta: MediaTime, edges: [MediaTime], excluding: Set<UUID>) -> MediaTime {
         snapGuide = nil
         guard let model, model.snappingEnabled else { return delta }
+        // Markers (including beat and scene markers) are snap points too.
         let targets = [MediaTime.zero, frameTime(model.playhead)] + model.project.sequence.tracks.flatMap(\.clips).filter { !excluding.contains($0.id) }.flatMap { [$0.start, $0.end] }
+            + (model.project.sequence.markers ?? []).map(\.time)
         var distance = 8.0 / model.zoom
         var result = delta
         for edge in edges {

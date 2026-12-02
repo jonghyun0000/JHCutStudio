@@ -48,7 +48,16 @@ import JHCutCore
   do{try ExclusivePublication.file(from:late,to:target);check("Existing file protected",false)}catch{check("Existing file protected",try Data(contentsOf:target)==protected && exists(late))}
   let large=root.appendingPathComponent("large.bin"), interrupted=root.appendingPathComponent("interrupted.bin")
   try Data(repeating:7,count:3_145_728).write(to:large);var chunks=0
-  do{try ExclusivePublication.file(from:large,to:interrupted,check:{chunks+=1;if chunks==3{throw CancellationError()}});check("ExFAT copy cancellation removes only owned partial",false)}catch is CancellationError{check("ExFAT copy cancellation removes only owned partial",!exists(interrupted) && exists(large))}
+  do {
+   try ExclusivePublication.file(from: large, to: interrupted) {
+    chunks += 1
+    if chunks == 3 { throw CancellationError() }
+   }
+   // Volumes with exclusive rename publish in one operation, before any copy chunks exist.
+   check("Atomic rename publishes the whole file with no partial copy", try chunks == 1 && !exists(large) && Data(contentsOf: interrupted) == Data(repeating: 7, count: 3_145_728))
+  } catch is CancellationError {
+   check("ExFAT copy cancellation removes only owned partial", chunks == 3 && !exists(interrupted) && exists(large))
+  }
   let permissionRoot=FileManager.default.temporaryDirectory.appendingPathComponent("JHCut-permission-"+UUID().uuidString)
   try FileManager.default.createDirectory(at:permissionRoot,withIntermediateDirectories:false)
   defer{chmod(permissionRoot.path,0o700);try? FileManager.default.removeItem(at:permissionRoot)}
@@ -71,9 +80,18 @@ import JHCutCore
   }
   func wait(_ m:EditorModel)async {while m.isExporting{await m.exportTask?.value}}
   func request(_ p:Project,_ name:String,_ sidecar:Bool=true)->QueuedExport{QueuedExport(project:p,baseURL:nil,url:root.appendingPathComponent(name+".mp4"),codec:.h264,bitRate:4_000_000,sidecarSRT:sidecar)}
+  func refusesDestination(_ editor: EditorModel, _ request: QueuedExport) -> Bool {
+   let count = editor.exportQueue.count
+   do { try editor.enqueueExport(request); return false }
+   catch { return editor.exportQueue.count == count && error.localizedDescription == UIL10n.text("기존 파일 또는 대기 중인 출력과 다른 이름을 선택하세요.") }
+  }
   let p=project(),m=model("Healthy"),q1=request(p,"healthy1"),q2=request(p,"healthy2")
-  m.exportQueue=[q1,q2];m.exportSidecarSRT=false;m.subtitleExportScope="translation";m.history=EditorHistory(project:Project(name:"later editing"))
-  m.startNextExport();await wait(m)
+  try m.enqueueExport(q1)
+  try m.enqueueExport(q2)
+  check("Running request reserves its filename before the movie exists", !exists(q1.url) && refusesDestination(m, request(p, "healthy1")))
+  check("Waiting request reserves its filename before the movie exists", !exists(q2.url) && refusesDestination(m, request(p, "healthy2")))
+  m.exportSidecarSRT=false;m.subtitleExportScope="translation";m.history=EditorHistory(project:Project(name:"later editing"))
+  await wait(m)
   check("Queue advances two successful captured snapshots",m.exportQueue.allSatisfy{$0.status=="완료"},m.exportQueue.map(\.status).joined(separator:","))
   check("Sidecar settings captured at enqueue",exists(q1.url.deletingPathExtension().appendingPathExtension("srt")) && exists(q2.url.deletingPathExtension().appendingPathExtension("srt")))
   check("Project receipt is captured queued project",m.lastExportReceipt?.projectSHA256 == (try ExportDeliveryReceipt(jobID:q2.id,project:p,destination:q2.url).projectSHA256))
@@ -83,6 +101,15 @@ import JHCutCore
   check("QA tied to same export snapshot and output bytes",published.exportJobID==q2.id && published.projectSHA256==m.lastExportReceipt?.projectSHA256 && published.outputSHA256==m.lastExportReceipt?.movieSHA256)
   let oldReport=m.lastQualityReportURL!;m.recheckLastExport();await wait(m)
   check("Recheck creates new pair preserves old pair",try m.lastQualityReportURL != oldReport && exists(oldReport) && (try OutputQuality.readPublished(oldReport)).exportJobID==q2.id)
+  let preparation = model("PreparationFailure")
+  var malformed = p
+  malformed.sequence.tracks[2].clips[0].volume = .nan
+  let rejectedSnapshot = request(malformed, "prepare-retry", false)
+  try preparation.enqueueExport(rejectedSnapshot)
+  check("A snapshot preparation failure releases its queue reservation", preparation.exportQueue.first?.status == "실패" && !preparation.isExporting && !exists(rejectedSnapshot.url))
+  try preparation.enqueueExport(request(p, "prepare-retry", false))
+  await wait(preparation)
+  check("A corrected snapshot exports to the same filename", preparation.exportQueue.map(\.status) == ["실패", "완료"] && exists(rejectedSnapshot.url))
   let originalMovie=try Data(contentsOf:q2.url);try Data(contentsOf:fixtureMovie).write(to:q2.url);m.recheckLastExport();await wait(m)
   check("Changed output not silently associated with old job",m.lastQualityReportURL==nil && m.exportQualityStatus.contains("실패") && m.exportQualityStatus.contains("변경"));try originalMovie.write(to:q2.url)
   let raceA=model("MovieRaceA"),raceB=model("MovieRaceB"),raceRequestA=request(p,"model-race",false),raceRequestB=request(p,"model-race",false)
@@ -107,6 +134,18 @@ import JHCutCore
    let shouldPublish=phase == .moviePublished || phase == .subtitles || phase == .quality || phase == .report
    check("Cancellation at \(phase.rawValue) preserves commit boundary",exists(one.url)==shouldPublish && cm.lastExportReceipt?.movie == (shouldPublish ? .published:.cancelled),cm.exportQueue[0].status)
    check("Cancellation at \(phase.rawValue) pauses remaining queue",cm.exportQueue[1].status=="대기" && !exists(two.url) && !cm.isExporting)
+   if phase == .movieReady {
+    cm.removeQueuedExport(two.id)
+    cm.exportPhaseObserver = nil
+    let retry = request(p, "cancel-" + phase.rawValue)
+    try cm.enqueueExport(retry)
+    await wait(cm)
+    check("Cancelled unpublished movie can be exported again under the same name", cm.exportQueue.map(\.status) == ["취소", "완료"] && cm.lastExportReceipt?.jobID == retry.id && exists(retry.url))
+   }
+   if phase == .moviePublished {
+    let beforeRetry = try Data(contentsOf: one.url)
+    check("Cancellation after publication keeps the existing movie protected", try refusesDestination(cm, request(p, "cancel-" + phase.rawValue)) && Data(contentsOf: one.url) == beforeRetry)
+   }
    if shouldPublish {check("Post-movie cancellation at \(phase.rawValue) is explicit",cm.exportQueue[0].status.contains("추가 작업 취소") && cm.lastQualityReportURL==nil)}
   }
   let stale=model("StaleProgress");stale.activeExportID=UUID();stale.activeExportPhase = .quality;stale.isExporting=true;stale.exportProgress=0.25;stale.exportQualityStatus="current"
@@ -123,9 +162,15 @@ import JHCutCore
   let changeRequest=request(source,"source-changed");changed.exportQueue=[changeRequest];changed.exportPhaseObserver={_,phase in if phase == .movieReady{try? Data("mutation".utf8).appendToFile(png)}}
   changed.startNextExport();await wait(changed)
   check("Changed source prevents movie publication",!exists(changeRequest.url) && changed.exportQueue[0].status=="실패" && changed.error?.contains("변경")==true)
+  changed.exportPhaseObserver = nil
+  let retryFailed = request(p, "source-changed")
+  try changed.enqueueExport(retryFailed)
+  await wait(changed)
+  check("Failed unpublished movie can be retried under the same name", changed.exportQueue.map(\.status) == ["실패", "완료"] && changed.lastExportReceipt?.jobID == retryFailed.id && exists(retryFailed.url))
   let loss=model("DestinationAppears"),appeared=request(p,"appeared")
   loss.exportQueue=[appeared];loss.exportPhaseObserver={_,phase in if phase == .movieReady{try? protected.write(to:appeared.url)}};loss.startNextExport();await wait(loss)
   check("Destination appearing during render never overwritten",try Data(contentsOf:appeared.url)==protected && loss.exportQueue[0].status=="실패")
+  check("A failed request cannot overwrite a file left at its destination", try refusesDestination(loss, request(p, "appeared")) && Data(contentsOf: appeared.url) == protected)
   let vanished=model("ParentDisappears"),parent=root.appendingPathComponent("RemovableParent"),parentMoved=root.appendingPathComponent("DetachedParent")
   try FileManager.default.createDirectory(at:parent,withIntermediateDirectories:false)
   let vanishRequest=QueuedExport(project:p,baseURL:nil,url:parent.appendingPathComponent("movie.mp4"),codec:.h264,bitRate:4_000_000)

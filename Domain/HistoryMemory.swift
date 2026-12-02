@@ -99,6 +99,7 @@ struct HistoryMemoryCounter {
         if let fades = value.transitionAudioFades { array(fades) { $0.plain($1.points) } }
         if let lut = value.visual?.lut { string(lut.name); plain(lut.values) }
         if let s = value.stabilization { plain(s.x); plain(s.y); plain(s.angle) }
+        if let masks = value.privacyMasks { array(masks) { $0.string($1.name); $0.plain($1.regions) } }
         if let m = value.captionMetadata {
             string(m.language); string(m.originalLanguage); string(m.originalText); string(m.generatedText)
             string(m.clipLanguage); string(m.speaker); string(m.speakerStatus); string(m.translationStyle); string(m.reviewDigest)

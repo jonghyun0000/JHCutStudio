@@ -23,6 +23,8 @@ struct JHCutStudioApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject var model = EditorModel()
     @State private var showingLicenses = false
+    @State private var showingWelcome = false
+    static let welcomeKey = "JHCutStudio.welcomeShown.v1"
     @StateObject private var uiLanguage = AppUILanguage()
     var body: some Scene {
         WindowGroup("JH CUT Studio") {
@@ -30,11 +32,17 @@ struct JHCutStudioApp: App {
                 .environment(\.locale, uiLanguage.locale)
                 .frame(minWidth: 1000, minHeight: 700)
                 .sheet(isPresented: $showingLicenses) { LicenseInformationView() }
+                .sheet(isPresented: $showingWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: Self.welcomeKey) }) { WelcomeView().environment(\.locale, uiLanguage.locale) }
                 .onAppear {
                     delegate.editor = model
                     if let index = CommandLine.arguments.firstIndex(of: "--project"), CommandLine.arguments.count > index + 1 {
                         model.load(URL(fileURLWithPath: CommandLine.arguments[index + 1]))
-                    } else { model.checkRecoveryOnLaunch() }
+                    } else {
+                        model.checkRecoveryOnLaunch()
+                        // First launch only, and never over a project the app was asked to open.
+                        if !UserDefaults.standard.bool(forKey: Self.welcomeKey) { showingWelcome = true }
+                    }
+                    model.adoptPreferredSpeechEngine()
                     // Read-only install check; only problems that stop a feature raise an alert.
                     model.runDiagnostics(alertOnError: true)
                 }
@@ -44,6 +52,9 @@ struct JHCutStudioApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button(UIL10n.text("라이선스 및 소재 출처…")) { showingLicenses = true }
+            }
+            CommandGroup(replacing: .help) {
+                Button(UIL10n.text("시작 안내 보기")) { showingWelcome = true }
             }
             CommandGroup(replacing: .newItem) {
                 Button(UIL10n.text("새 프로젝트")) { model.newProject() }.keyboardShortcut("n")
@@ -84,6 +95,7 @@ struct JHCutStudioApp: App {
                 Button(UIL10n.text("한국어 제목 추가")) { model.addTitle() }.disabled(model.isExporting)
                 Divider()
                 Button(UIL10n.text("영상 출력…")) { model.exportVideo() }.keyboardShortcut("e").disabled(model.plan == nil || model.isExporting)
+                Button(UIL10n.text("FCPXML로 내보내기…")) { model.exportFCPXML() }.disabled(model.busyDocument)
             }
         }
     }

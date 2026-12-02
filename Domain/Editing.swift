@@ -67,6 +67,13 @@ public enum ProjectValidator {
                         throw ProjectError("블렌드 모드는 영상·이미지·제목 클립에만 쓸 수 있습니다.")
                     }
                 }
+                if let masks = clip.privacyMasks {
+                    guard clip.title == nil, track.kind != .audio, let assetID = clip.assetID, let kind = assets[assetID]?.kind, kind != .audio else {
+                        throw ProjectError("가림(모자이크) 영역은 영상·이미지 클립에만 쓸 수 있습니다.")
+                    }
+                    guard masks.count <= 64, Set(masks.map(\.id)).count == masks.count else { throw ProjectError("가림 영역은 클립당 64개까지이며 ID가 겹치면 안 됩니다.") }
+                    for mask in masks { if let problem = mask.validationProblem { throw ProjectError(problem) } }
+                }
                 let transform = clip.transform
                 guard [transform.x, transform.y, transform.scale, transform.rotation, transform.opacity].allSatisfy(\.isFinite), transform.scale > 0, (0...1).contains(transform.opacity) else { throw ProjectError("클립의 위치·크기·회전·불투명도가 올바르지 않습니다.") }
                 try validateEnvelope(clip.fadeIn, clip.fadeOut, duration: clip.duration)

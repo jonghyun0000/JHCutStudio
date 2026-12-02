@@ -138,7 +138,7 @@ json.dump({'result':{'language':'ko' if lang=='auto' else lang},'transcription':
   var audio:[URL]=[],units:[TranscriptReference.Unit]=[];var fixture=Project(name:"Synthetic mixed language");fixture.sequence.width=640;fixture.sequence.height=360
   let ai=fixture.sequence.tracks.firstIndex {$0.kind == .audio}!;var at=MediaTime(seconds:0.3)
   for (i,line) in lines.enumerated() {
-   let url=root.appendingPathComponent("tts-\(line.0).aiff");let say=Process();say.executableURL=URL(fileURLWithPath:"/usr/bin/say");say.arguments=["-v",line.1,"-r","160","-o",url.path,line.2];try say.run();say.waitUntilExit();check("Installed voice produced fixture",say.terminationStatus == 0,line.1)
+   let url=root.appendingPathComponent("tts-\(line.0).aiff");let say=Process();say.executableURL=URL(fileURLWithPath:"/usr/bin/say");say.arguments=["-v",line.1,"-r","160","-o",url.path,line.2];let sayStatus=try ProbeSpeech.run(say);check("Installed voice produced fixture",sayStatus == 0,line.1)
    let asset=try await MediaImporter.inspect(url:url);audio.append(url);fixture.assets.append(asset);fixture.sequence.tracks[ai].clips.append(Clip(assetID:asset.id,start:at,duration:asset.duration))
    units.append(.init(text:line.2,start:at.seconds,end:(at+asset.duration).seconds));at=at+asset.duration+MediaTime(seconds:1)
    check("Synthetic known-language segment exceeds short threshold",asset.duration.seconds>6,"\(line.0) \(asset.duration.seconds)")

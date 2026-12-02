@@ -176,6 +176,46 @@ import JHCutCore
             await settle(model)
             check("Undo restores the previous format", model.project == beforeFormat,
                   "\(model.project.sequence.width)×\(model.project.sequence.height) @ \(model.project.sequence.frameRate.label)fps")
+
+            // ---- 2026-11-08: a committed edit keeps the previous picture until the new preview is attached. ----
+            // Before, every committed edit retired the player item first, so the viewer was black for the whole rebuild.
+            let trackID = project.sequence.tracks[0].id
+            model.seek(1); await settle(model)
+            let shownBefore = model.player.currentItem
+            var darker = model.project.sequence.tracks[0].clips[0]; darker.visual = VisualAdjustments(exposure: -1)
+            _ = model.perform(.updateClip(trackID: trackID, clip: darker))
+            let heldDuringBuild = model.isBuilding && model.player.currentItem != nil && model.player.currentItem === shownBefore
+            let editStarted = Date()
+            var sawBuilding = false, blank = 0, samples = 0
+            while model.isBuilding || !sawBuilding {
+                if model.isBuilding { sawBuilding = true }
+                samples += 1; if model.player.currentItem == nil { blank += 1 }
+                if Date().timeIntervalSince(editStarted) > 20 { break }
+                try? await Task.sleep(nanoseconds: 2_000_000)
+            }
+            await settle(model)
+            check("A committed edit never blanks the preview while it rebuilds",
+                  heldDuringBuild && sawBuilding && blank == 0 && model.player.currentItem != nil && model.player.currentItem !== shownBefore && model.plan != nil,
+                  "previous item held while building: \(heldDuringBuild) · \(samples) samples during the rebuild, \(blank) without a picture")
+            var regraded = model.project.sequence.tracks[0].clips[0]; regraded.visual = VisualAdjustments(exposure: 0.5)
+            _ = model.perform(.updateClip(trackID: trackID, clip: regraded))
+            let staleItem = model.player.currentItem, staleTime = model.player.currentTime().seconds
+            model.seek(2)
+            let staleAfter = model.player.currentTime().seconds
+            model.pausePlayback()
+            let pausedPlayhead = model.playhead
+            await settle(model)
+            for _ in 0..<300 where abs(model.player.currentTime().seconds - 2) > 0.02 { try? await Task.sleep(nanoseconds: 10_000_000) }
+            check("A seek during a rebuild leaves the previous picture alone and the new preview opens there",
+                  model.player.currentItem !== staleItem && abs(staleAfter - staleTime) < 1e-6 && abs(pausedPlayhead - 2) < 1e-6 && abs(model.player.currentTime().seconds - 2) < 0.02,
+                  String(format: "stale clock %.3f→%.3f · playhead after pause %.3f · new item at %.3f", staleTime, staleAfter, pausedPlayhead, model.player.currentTime().seconds))
+            var broken = model.project
+            broken.assets[0].path = output.appendingPathComponent("missing-\(UUID().uuidString).mp4").path
+            broken.assets[0].relativePath = nil; broken.assets[0].bookmark = nil
+            model.history = EditorHistory(project: broken); model.error = nil
+            model.rebuild(); await settle(model)
+            check("A failed rebuild clears the previous picture instead of showing it as current",
+                  model.player.currentItem == nil && model.plan == nil && model.error != nil, model.error ?? "no error reported")
         } catch {
             check("Probe execution", false, error.localizedDescription)
         }
