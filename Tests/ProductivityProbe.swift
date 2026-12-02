@@ -14,6 +14,14 @@ struct ProductivityCheck: Codable { let name: String; let passed: Bool; let deta
         }
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            // Decoder offsets captured from the generated dialogue/noise regression.
+            let timeline = CompactedTimeline(regions: [0...5, 11.5...15.5, 25.75...30.5, 37...47, 49...54.3], recordingDuration: 60)
+            let joinedCue = CaptionCue(start: MediaTime(seconds: 11.26), duration: MediaTime(seconds: 8.26), text: "spoken sentence")
+            let aligned = TranscriptionTiming.sourceCues([joinedCue], sourceStart: MediaTime(seconds: 810), duration: MediaTime(seconds: 60),
+                compacted: timeline, speechEvidence: [26.25...30, 41.25...46.5])
+            record("A cue crossing a compact join maps to the voiced source interval at a nonzero offset",
+                   aligned.count == 1 && aligned.first?.text == joinedCue.text && aligned.first?.start == MediaTime(seconds: 836.81)
+                   && aligned.first?.duration == MediaTime(seconds: 3.69))
             let fixture = output.appendingPathComponent("오디오 분석 원본.wav"), sine = output.appendingPathComponent("위상 반전 스테레오.wav"), zero = output.appendingPathComponent("디지털 무음.wav")
             try writeWave(fixture, seconds: 6, channels: 2) { t, channel in
                 let amplitude: Float

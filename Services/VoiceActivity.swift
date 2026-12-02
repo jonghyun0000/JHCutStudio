@@ -391,33 +391,55 @@ public struct CompactedTimeline: Equatable, Sendable {
         self.pieces = pieces
     }
 
-    private func piece(containing t: Double) -> (index: Int, inside: Bool) {
-        for (i, p) in pieces.enumerated() {
-            if t < p.compactStart { return (i, false) } // in the join before piece i
-            if t <= p.compactStart + p.length { return (i, true) }
+    /// Original recording intervals covered by a compact cue. Artificial join silence owns no time.
+    func sourcePortions(compactStart: Double, compactEnd: Double) -> [ClosedRange<Double>] {
+        guard compactStart.isFinite, compactEnd.isFinite, compactStart < compactEnd else { return [] }
+        var lower = 0, upper = pieces.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            let piece = pieces[middle]
+            if piece.compactStart + piece.length <= compactStart { lower = middle + 1 } else { upper = middle }
         }
-        return (pieces.count - 1, false)
+
+        var portions: [ClosedRange<Double>] = []
+        for piece in pieces[lower...] {
+            if piece.compactStart >= compactEnd { break }
+            let a = max(0, compactStart - piece.compactStart)
+            let b = min(piece.length, compactEnd - piece.compactStart)
+            if b > a { portions.append((piece.sourceStart + a)...(piece.sourceStart + b)) }
+        }
+        return portions
     }
 
-    /// Source (recording-relative) range for a recognised cue, or nil when it lies entirely in a join.
     public func sourceRange(compactStart: Double, compactEnd: Double) -> ClosedRange<Double>? {
-        guard !pieces.isEmpty else { return nil }
-        let (si, sInside) = piece(containing: compactStart), (ei, eInside) = piece(containing: compactEnd)
-        // Start in a join → the next piece's start; end in a join → the previous piece's end.
-        let startPiece = sInside || compactStart < pieces[si].compactStart ? si : min(si + 1, pieces.count - 1)
-        let endPiece = eInside ? ei : (compactEnd < pieces[ei].compactStart ? ei - 1 : ei)
-        guard endPiece >= startPiece else { return nil } // entirely inside one join
-        let sp = pieces[startPiece], ep = pieces[endPiece]
-        var start = sp.sourceStart + max(0, min(sp.length, compactStart - sp.compactStart))
-        var end = ep.sourceStart + max(0, min(ep.length, compactEnd - ep.compactStart))
-        if startPiece != endPiece {
-            // A cue joined across skipped audio: keep it on the side that holds most of it rather
-            // than stretching it over the music or silence in between.
-            let firstPart = sp.compactStart + sp.length - max(compactStart, sp.compactStart)
-            let lastPart = min(compactEnd, ep.compactStart + ep.length) - ep.compactStart
-            if firstPart >= lastPart { end = sp.sourceStart + sp.length } else { start = ep.sourceStart }
+        sourceRange(compactStart: compactStart, compactEnd: compactEnd, speechEvidence: [])
+    }
+
+    /// Speech evidence uses recording-relative time, just like the source pieces.
+    func sourceRange(compactStart: Double, compactEnd: Double,
+                     speechEvidence: [ClosedRange<Double>]) -> ClosedRange<Double>? {
+        let portions = sourcePortions(compactStart: compactStart, compactEnd: compactEnd)
+        guard var longest = portions.first else { return nil }
+        if portions.count > 1 {
+            var supported: ClosedRange<Double>?
+            var piecesWithSpeech = 0
+            for portion in portions {
+                let duration = portion.upperBound - portion.lowerBound
+                if duration > longest.upperBound - longest.lowerBound { longest = portion }
+                let speechSeconds = speechEvidence.reduce(0.0) { total, speech in
+                    total + max(0, min(speech.upperBound, portion.upperBound) - max(speech.lowerBound, portion.lowerBound))
+                }
+                if speechSeconds > 0 {
+                    piecesWithSpeech += 1
+                    if speechSeconds >= CoverageRepair.minimumCaptionSeconds && speechSeconds > duration / 2 {
+                        supported = portion
+                    }
+                }
+            }
+            // A long decoder tail can fall in noise on the far side of a join. Prefer a clear
+            // owner only when a single piece has confirmed speech. Never discard the cue text.
+            if piecesWithSpeech == 1, let supported { return supported }
         }
-        guard end > start + 0.01 else { return nil }
-        return start...end
+        return longest.upperBound - longest.lowerBound > 0.01 ? longest : nil
     }
 }

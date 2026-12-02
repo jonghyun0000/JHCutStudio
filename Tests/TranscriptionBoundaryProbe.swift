@@ -44,6 +44,28 @@ import CryptoKit
         check("Next compact window restores to original 312.25–313.05", next.count == 1 && next[0].start == MediaTime(seconds: 312.25) && next[0].duration == MediaTime(seconds: 0.8))
         let joined = CompactedTimeline(regions: [10...11, 20...21], recordingDuration: 30)
         check("Cue entirely in VAD join silence excluded before merging", TranscriptionTiming.sourceCues([cue(1.1, 1.5, "없는 음성")], sourceStart: MediaTime(seconds: 300), duration: MediaTime(seconds: 30), compacted: joined).isEmpty)
+        // A decoder emitted one line across a real join in the generated dialogue/noise fixture.
+        // Its 3.97 s tail maps to noise unless we use the 3.19 s of speech on the other side.
+        let synthetic = CompactedTimeline(regions: [0...5, 11.5...15.5, 25.75...30.5, 37...47, 49...54.3], recordingDuration: 60)
+        func close(_ range: ClosedRange<Double>?, _ start: Double, _ end: Double) -> Bool {
+            guard let range else { return false }
+            return abs(range.lowerBound - start) < 0.00001 && abs(range.upperBound - end) < 0.00001
+        }
+        check("Spanning line belongs to the measured voiced piece",
+              close(synthetic.sourceRange(compactStart: 11.26, compactEnd: 19.52, speechEvidence: [26.25...30, 41.25...46.5]), 26.81, 30.5))
+        check("Ambiguous speech on both sides keeps the longer portion",
+              close(synthetic.sourceRange(compactStart: 11.26, compactEnd: 19.52, speechEvidence: [26.25...30, 37.5...39]), 37, 40.97))
+        check("A tiny edge of speech cannot move a longer ambiguous cue",
+              close(synthetic.sourceRange(compactStart: 11.26, compactEnd: 19.52, speechEvidence: [26.81...26.85]), 37, 40.97))
+        let triple = CompactedTimeline(regions: [1...3, 8...9, 14...17], recordingDuration: 20)
+        check("A full middle piece can own a cue spanning three pieces",
+              close(triple.sourceRange(compactStart: 0, compactEnd: 7, speechEvidence: [8...9]), 8, 9))
+        let genuineRepeats = TranscriptionTiming.sourceCues([cue(1, 1.2, "네"), cue(2.7, 2.9, "네")],
+            sourceStart: MediaTime(seconds: 100), duration: MediaTime(seconds: 20), compacted: triple, speechEvidence: [2...2.2])
+        check("Quiet identical replies in separate pieces retain text and absolute positions", genuineRepeats.map(\.text) == ["네", "네"]
+              && genuineRepeats.map(\.start) == [MediaTime(seconds: 102), MediaTime(seconds: 108.1)])
+        check("Times entirely beyond the recording or within a join have no source",
+              triple.sourceRange(compactStart: 10, compactEnd: 11) == nil && triple.sourceRange(compactStart: 2, compactEnd: 2.6) == nil)
         let clipped = TranscriptionTiming.sourceCues([cue(299.7, 300.8, "잘린 끝")], sourceStart: MediaTime(seconds: 12.25), duration: MediaTime(seconds: 300))
         check("Recognizer-local end clamps to its own window, without leading deletion", clipped.count == 1 && clipped[0].start == MediaTime(seconds: 311.95) && clipped[0].duration == MediaTime(seconds: 0.3))
         var source = Clip(name: "선택 원본", start: MediaTime(seconds: 7), sourceStart: MediaTime(seconds: 12.25), duration: MediaTime(seconds: 301))

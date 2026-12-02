@@ -146,8 +146,8 @@ public enum LocalTranscription {
     public static let engineVersion = "whisper.cpp v1.9.4"
     /// Everything after Whisper that changes results. Part of the checkpoint identity, so windows
     /// recognised by an older pipeline (including destructive boundary/repetition filtering) are not reused.
-    // Changing the runtime CPU arithmetic policy invalidates completed windows from the older executable.
-    public static let pipelineVersion = engineVersion + " · cpu-armv8.2-fp16-r3 · pipeline 9"
+    // The source-time assignment of cues crossing compacted joins changed in pipeline 10.
+    public static let pipelineVersion = engineVersion + " · cpu-armv8.2-fp16-r3 · pipeline 10"
 
     /// Recognizes long clips in bounded windows. Each window is independently cancellable;
     /// returned cue times remain absolute source times just like `transcribe`.
@@ -378,6 +378,7 @@ public enum LocalTranscription {
                 try writeCompacted(from: wav, to: recognised, timeline: candidate); timeline = candidate
             }
         }
+        var alignmentEvidence = speechEvidence
         // One Whisper pass over `recognised`; repair passes can supply a different compacted map.
         func recognise(_ name: String, extra: [String], audio: URL? = nil, map: CompactedTimeline?? = nil,
                        forcedLanguage: String? = nil, timeout: Double? = nil,
@@ -394,8 +395,17 @@ public enum LocalTranscription {
             // preserve a private, content-free diagnostic before the workspace defer removes it.
             let output = try await WhisperOutputContract.recognize(executable: configuration.runtimeURL, arguments: args,
                 directory: workspace, prefix: prefix, timeout: timeout, diagnosticDirectory: diagnosticDirectory, progress: progress)
+            // Editor callers supply the window's evidence. Range-only callers need it only
+            // when the decoder extends a cue across an actual join in the selected audio.
+            if alignmentEvidence == nil, let timeline, timeline.pieces.count > 1, output.cues.contains(where: {
+                timeline.sourcePortions(compactStart: $0.start.seconds, compactEnd: ($0.start + $0.duration).seconds).count > 1
+            }) {
+                let analysis = try? await VoiceActivity.analyze(url: wav, sourceStart: .zero, duration: MediaTime(seconds: extracted))
+                try Task.checkCancellation()
+                alignmentEvidence = analysis?.confidentSpeech ?? []
+            }
             let cues = TranscriptionTiming.sourceCues(output.cues, sourceStart: sourceStart,
-                                                     duration: min(duration ?? MediaTime(seconds:extracted),MediaTime(seconds: extracted)), compacted: timeline)
+                                                     duration: min(duration ?? MediaTime(seconds:extracted),MediaTime(seconds: extracted)), compacted: timeline, speechEvidence: alignmentEvidence ?? [])
             return (cues, output.language)
         }
         var (cues, language) = try await recognise("transcript", extra: [], progress: progress)
