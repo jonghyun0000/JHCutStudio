@@ -39,7 +39,7 @@ struct CommandBarView: View {
                     .keyboardShortcut(.cancelAction)
             }
             HStack {
-                TextField(UIL10n.text("예: 앞 3초 잘라줘 그리고 배경음악 볼륨 30%로"), text: Binding(get: { request }, set: setRequest))
+                TextField(UIL10n.text("예: 앞 3초 잘라줘 그리고 배경음악 볼륨 30%로"), text: Binding(get: { request }, set: { if $0 != request { setRequest($0) } }))
                     .textFieldStyle(.roundedBorder).focused($focused)
                     .onSubmit { interpret() }
                     .disabled(model.busyDocument)

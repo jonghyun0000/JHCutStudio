@@ -71,7 +71,7 @@ struct ClipInspector: View {
                 }
                 if isVideoClip { DisclosureGroup("손떨림 보정") { stabilizationControls } }
                 if isVideoClip { DisclosureGroup("장면 감지") { SceneDetectionTools(model: model) } }
-                if isVideoClip && track.kind == .video { DisclosureGroup("쇼츠 후보") { ShortsTools(model: model) } }
+                if isVideoClip && track.kind == .video { DisclosureGroup(UIL10n.text("쇼츠 후보")) { ShortsTools(model: model) } }
                 if isVideoClip, let reframeAsset = clip.assetID.flatMap({ id in model.project.assets.first { $0.id == id } }) {
                     DisclosureGroup("자동 리프레임") { ReframeTools(model: model, asset: reframeAsset, clip: clip) }
                 }
