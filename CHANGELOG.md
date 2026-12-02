@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 0.8.0 build 14 · development
+
+- Room-tone matching now preserves short peaks above the measured background level, including when trimming with zero cut padding.
+
 ## 0.8.0 build 13 · development
 
 - Give each export its own writer temporary directory on the output volume. This addresses a long H.264 export that encoded all frames and then stalled while finalizing the MP4. Network-optimized output stays enabled.

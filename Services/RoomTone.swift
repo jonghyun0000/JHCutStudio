@@ -77,9 +77,12 @@ final class RoomToneMatcher {
         return zip(shapes, profile).allSatisfy { sample, background in
             if background.level < -70 { return sample.level < -70 }
             let distance = zip(sample.bands, background.bands).reduce(0.0) { $0 + abs($1.0 - $1.1) } / 2
-            // Short voiced sounds or music often concentrate energy in just a few FFT bins.
+            // A brief consonant can look like the reference in RMS and broad frequency bands.
+            // Preserve the window if its peak exceeds twice the loudest peak measured in this channel.
+            // Short voiced sounds or music can also concentrate energy in just a few FFT bins.
             return abs(sample.level - background.level) <= 2.8 && distance <= 0.16 &&
-                   sample.toneFraction < 0.12 && sample.peakRatio < 6.5
+                   sample.toneFraction < 0.12 && sample.peakRatio < 6.5 &&
+                   sample.peakAmplitude <= 2 * background.peakAmplitude
         }
     }
 
@@ -115,11 +118,12 @@ final class RoomToneMatcher {
         let bands: [Double]
         let toneFraction: Double
         let peakRatio: Double
+        let peakAmplitude: Double
         static func average(_ frames: [Self]) -> Self {
             let count = Double(frames.count)
             return Self(level: frames.map(\.level).reduce(0, +) / count,
                         bands: (0..<4).map { band in frames.reduce(0.0) { $0 + $1.bands[band] } / count },
-                        toneFraction: 0, peakRatio: 0)
+                        toneFraction: 0, peakRatio: 0, peakAmplitude: frames.map(\.peakAmplitude).max() ?? 0)
         }
     }
 
@@ -188,7 +192,7 @@ final class RoomToneMatcher {
             }
             let total = max(1e-20, bands.reduce(0, +))
             return ChannelShape(level: 20 * log10(max(1e-6, Double(rms))), bands: bands.map { $0 / total },
-                                toneFraction: highest / total, peakRatio: Double(peak / max(1e-6, rms)))
+                                toneFraction: highest / total, peakRatio: Double(peak / max(1e-6, rms)), peakAmplitude: Double(peak))
         }
     }
 }

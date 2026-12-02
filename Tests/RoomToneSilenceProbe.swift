@@ -10,7 +10,7 @@ import JHCutCore
         let speechURL = directory.appendingPathComponent("quiet-speech.caf")
         let say = Process()
         say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-        say.arguments = ["-o", speechURL.path, "--data-format=LEI16@48000", "We keep each quiet word in this edit."]
+        say.arguments = ["-v", "Samantha", "-o", speechURL.path, "--data-format=LEI16@48000", "We keep each quiet word in this edit."]
         guard try ProbeSpeech.run(say, timeout: 30, attempts: 1) == 0 else {
             throw NSError(domain: "room-tone-speech-fixture", code: 1)
         }
@@ -32,6 +32,10 @@ import JHCutCore
             random = random &* 6364136223846793005 &+ 1
             return Float(random >> 40) / 8_388_608 - 1
         }
+        // A reproducible 1 ms right-channel transient outside speech, music, breath and protected captions.
+        // Start eight samples into a later FFT window, where a Hann window gives an onset little weight.
+        let transientSample = rate + 619 * 1024 + 8
+        let transientPeak = Double(transientSample + 24) / Double(rate)
         var breath: Float = 0
         var speechPeaks: [Double] = []
         for index in 0..<Int(buffer.frameLength) {
@@ -43,6 +47,12 @@ import JHCutCore
                 let word = 0.052 * spoken[speechIndex] / maxSpeech
                 right += word
                 if abs(word) > 0.026 && (speechPeaks.last.map { time - $0 > 0.04 } ?? true) { speechPeaks.append(time) }
+            }
+            let transientOffset = index - transientSample
+            if (0..<48).contains(transientOffset) {
+                let envelope = sin(.pi * Double(transientOffset) / 47)
+                let phase = 2 * Double.pi * 480 * Double(transientOffset - 24) / Double(rate)
+                right += Float(0.038 * envelope * envelope * cos(phase))
             }
             if (8..<9).contains(time) {
                 breath = 0.9 * breath + 0.1 * noise()
@@ -73,8 +83,12 @@ import JHCutCore
         check("Measured one second of room tone produces reviewable pauses above fixed threshold",
               regions.contains(where: { $0.contains(2.3) }) && regions.contains(where: { $0.contains(7.5) }) &&
               analysis.roomTone.map { $0.referenceStart == reference.start && (-43 ... -37).contains($0.levelDBFS) } == true)
+        let missedPeaks = speechPeaks.filter { peak in regions.contains { $0.contains(peak) } }
+        print("ROOM_TONE_SPEECH requestedVoice=Samantha frames=\(speechCount) measuredPeaks=\(speechPeaks.count) overlappingPeaks=\(missedPeaks)")
         check("Every measured quiet synthesized speech peak on the second channel is preserved",
               speechPeaks.count > 5 && speechPeaks.allSatisfy { peak in !regions.contains { $0.contains(peak) } })
+        check("Short right-channel transient above the reference peak stays outside cut candidates",
+              !regions.contains { $0.contains(transientPeak) })
         check("Changing breath texture and musical chords stay outside cut candidates",
               !regions.contains { $0.overlaps(8.3..<8.7) || $0.overlaps(10.1..<11.9) })
         check("Captioned timeline intervals stay protected even over matching room tone", !regions.contains { $0.overlaps(protected) })
