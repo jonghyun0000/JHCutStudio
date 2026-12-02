@@ -36,9 +36,18 @@ import Darwin
   // ---- Separated channels ----
   let (model, clip) = try await run(separatedURL, "separated")
   check("Dialogue captioned", !model.captionClips.isEmpty && model.error == nil, model.message)
-  // Whisper's mixed transcript crosses speaker turns here, so per-sentence labels must not be guessed.
+  // ASR may return long spans across two voices or separate utterances. The synthetic WAV
+  // has known channel ownership; derive the expected labels from the actual generated cue intervals.
+  let mixedReference = try referenceLabels(in: separatedURL, captions: model.captionClips)
   model.separateSpeakers(); while model.productivityBusy { try await Task.sleep(nanoseconds: 20_000_000) }
-  check("Sentences spanning both speakers are left uncertain", model.captionClips.allSatisfy { $0.captionMetadata?.speaker == nil }, model.speakerStatus)
+  check("Mixed-transcript labels match the known channels over every recognized cue", !mixedReference.isEmpty
+        && model.captionClips.map { $0.captionMetadata?.speaker.flatMap(SpeakerIdentity.channelIndex) } == mixedReference,
+        model.speakerStatus)
+  let fixed = try await fixedChannelCases(root: root)
+  check("Fixed cues within left and right turns receive their source channel",
+        fixed.count == 6 && [fixed[0], fixed[2], fixed[3], fixed[4]] == [0, 1, 0, 1])
+  check("A cue crossing equal left and right turns and a simultaneous equal-energy cue both remain uncertain",
+        fixed.count == 6 && fixed[1] == nil && fixed[5] == nil)
   model.selectedClipID = clip.id; model.selectedClipIDs = [clip.id]
   let before = model.project
   model.speechOptions.language = "ko"; model.useSpeechCheckpoints = true
@@ -152,6 +161,76 @@ import Darwin
   let failures = rows.filter { ($0["passed"] as? Bool) != true }.count
   print("SPEAKER_RESULT checks=\(rows.count) failures=\(failures)")
   save(); if failures > 0 { exit(1) }
+ }
+
+ /// Decode this probe's 16-bit stereo WAV directly, independent of the editor's SourcePCM analysis.
+ /// Its left and right tracks are the scheduled voices. A 6 dB energy difference and 60% clear cues
+ /// from at least two channels are the documented requirements for assigning automatic labels.
+ static func referenceLabels(in url: URL, captions: [Clip]) throws -> [Int?] {
+  let file = try AVAudioFile(forReading: url)
+  guard file.processingFormat.channelCount == 2,
+        let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else {
+   throw ProjectError("Expected the controlled two-channel recording")
+  }
+  try file.read(into: pcm)
+  guard let channels = pcm.floatChannelData else { throw ProjectError("Cannot read the reference channel samples") }
+  let rate = file.processingFormat.sampleRate
+  var labels: [Int?] = []
+  for cue in captions {
+   guard let interval = cue.connection else { throw ProjectError("Expected a connected source-time cue") }
+   let start = max(0, Int(ceil(interval.sourceStart.seconds * rate)))
+   let stop = min(Int(pcm.frameLength), Int(floor((interval.sourceStart + interval.sourceDuration).seconds * rate)) + 1)
+   guard stop > start else { throw ProjectError("Empty source-time cue") }
+   var left = 0.0, right = 0.0
+   for frame in start..<stop {
+    let l = Double(channels[0][frame]), r = Double(channels[1][frame])
+    left += l * l; right += r * r
+   }
+   let clear = max(left, right) > 0 && max(left, right) >= pow(10.0, 6.0 / 10.0) * min(left, right)
+   labels.append(clear ? (left > right ? 0 : 1) : nil)
+  }
+  let assigned = labels.compactMap { $0 }
+  if Set(assigned).count < 2 || Double(assigned.count) < 0.6 * Double(labels.count) {
+   return Array(repeating: nil, count: labels.count)
+  }
+  return labels
+ }
+
+ @MainActor static func fixedChannelCases(root: URL) async throws -> [Int?] {
+  let url = root.appendingPathComponent("fixed-mixed-turns.wav")
+  let rate = 48000
+  let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 2)!
+  let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(5 * rate))!
+  pcm.frameLength = pcm.frameCapacity
+  for i in 0..<Int(pcm.frameLength) {
+   let second = i / rate, tone = Float(0.2 * sin(2 * Double.pi * 400 * Double(i) / Double(rate)))
+   pcm.floatChannelData![0][i] = second == 4 || second.isMultiple(of: 2) ? tone : 0
+   pcm.floatChannelData![1][i] = second == 4 || !second.isMultiple(of: 2) ? tone : 0
+  }
+  do {
+   let out = try AVAudioFile(forWriting: url, settings: format.settings)
+   try out.write(from: pcm)
+  }
+  let asset = try await MediaImporter.inspect(url: url)
+  var p = Project(name: "Deterministic speaker boundaries")
+  p.assets = [asset]
+  let source = Clip(name: "A and B", assetID: asset.id, duration: asset.duration)
+  let audioTrack = p.sequence.tracks.firstIndex { $0.kind == .audio }!
+  let titleTrack = p.sequence.tracks.firstIndex { $0.kind == .title }!
+  p.sequence.tracks[audioTrack].clips = [source]
+  let bounds = [(0.0, 0.6), (0.75, 1.25), (1.4, 1.8), (2.2, 2.8), (3.2, 3.8), (4.1, 4.8)]
+  let cues = bounds.enumerated().map { i, region in
+   CaptionCue(start: MediaTime(seconds: region.0), duration: MediaTime(seconds: region.1 - region.0), text: "Cue " + String(i))
+  }
+  p.sequence.tracks[titleTrack].clips = CaptionEditing.automaticClips(cues: cues, source: source, style: Title(text: ""))
+  let model = EditorModel(recoveryStore: RecoveryStore(directory: root.appendingPathComponent("Recovery-fixed")),
+                          exportHistoryURL: root.appendingPathComponent("fixed-journal.json"))
+  model.history = EditorHistory(project: p)
+  model.selectedClipID = source.id; model.selectedClipIDs = [source.id]; model.channelSpeakerMappingConfirmed = true
+  model.separateSpeakers()
+  while model.productivityBusy { try await Task.sleep(nanoseconds: 20_000_000) }
+  if let message = model.error { throw ProjectError(message) }
+  return model.captionClips.sorted { $0.start < $1.start }.map { $0.captionMetadata?.speaker.flatMap(SpeakerIdentity.channelIndex) }
  }
 
  static func musicOverlay(_ speech: URL, to output: URL) throws {
