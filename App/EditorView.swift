@@ -34,7 +34,7 @@ struct EditorView: View {
         } message: { VStack(alignment: .leading, spacing: 8) {
             let shown = UIL10n.message(model.error ?? "")
             Text(shown)
-            if UIL10n.language() == "en" && UIL10n.hasHangul(shown) { Text("일부 상세 진단과 고급 편집 도구는 한국어로 표시됩니다.") }
+            if UIL10n.language() != "ko" && UIL10n.hasHangul(shown) { Text("일부 상세 진단과 고급 편집 도구는 한국어로 표시됩니다.") }
         } }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             Task { @MainActor in

@@ -29,6 +29,7 @@
 	<array>
 		<string>ko</string>
 		<string>en</string>
+		<string>zh-Hans</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>JH CUT Studio</string>

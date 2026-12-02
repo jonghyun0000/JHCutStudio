@@ -32,7 +32,7 @@ struct JHCutStudioApp: App {
                 .environment(\.locale, uiLanguage.locale)
                 .frame(minWidth: 1000, minHeight: 700)
                 .sheet(isPresented: $showingLicenses) { LicenseInformationView() }
-                .sheet(isPresented: $showingWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: Self.welcomeKey) }) { WelcomeView().environment(\.locale, uiLanguage.locale) }
+                .sheet(isPresented: $showingWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: Self.welcomeKey) }) { WelcomeView(language: uiLanguage).environment(\.locale, uiLanguage.locale) }
                 .onAppear {
                     delegate.editor = model
                     if let index = CommandLine.arguments.firstIndex(of: "--project"), CommandLine.arguments.count > index + 1 {
@@ -69,13 +69,8 @@ struct JHCutStudioApp: App {
                 Button(UIL10n.text("타임라인 실행취소")) { model.undo() }.disabled(!model.history.canUndo || model.isExporting)
                 Button(UIL10n.text("타임라인 재실행")) { model.redo() }.disabled(!model.history.canRedo || model.isExporting)
             }
-            CommandMenu("앱 언어 / App Language") {
-                Picker("앱 언어 / App Language", selection: $uiLanguage.selection) {
-                    Text(verbatim: "한국어").tag("ko")
-                    Text(verbatim: "English").tag("en")
-                }
-                Divider()
-                Text(UIL10n.text("영어 UI는 현재 일부 화면과 오류 안내에만 적용됩니다."))
+            CommandMenu(UIL10n.text("앱 언어 / App Language")) {
+                AppLanguagePicker(language: uiLanguage)
             }
             CommandMenu(UIL10n.text("타임라인")) {
                 Button(model.playing ? UIL10n.text("일시정지") : UIL10n.text("재생")) { model.togglePlay() }
