@@ -10,6 +10,8 @@ Edit a multitrack timeline, create Korean, Japanese and English subtitle workflo
 
 **Development build: 0.7.0, build 8.** Signed public downloads are still being prepared. The interface is primarily Korean. An App Language menu now offers partial English coverage for the main editing flow and model-installation consent; advanced tools and some diagnostics remain Korean. This project does not claim feature or performance parity with a commercial editor.
 
+[Build the app and export your first MP4](#build-and-run) using an image included in this checkout.
+
 ## Actual app screenshots
 
 ![Korean editor with the generated Vertical Story sample](docs/images/editor-ko.jpg)
@@ -33,24 +35,22 @@ Adjustable ellipse/rectangle masks now have core/editor regression evidence and 
 
 The verified local toolchain is **Apple Silicon, Command Line Tools Swift 6.3.3, macOS SDK 26.5, Swift 5 language mode**. The recent test Mac runs macOS 27.2. The deployment target is macOS 14, but that is not a claim that all macOS 14+ configurations have passed acceptance. Intel and other Macs remain unverified; the bundled Whisper executable is arm64.
 
-Install the required Apple developer tools, then run from the repository root:
+Install Xcode or Command Line Tools with a macOS 26 or newer SDK. In Terminal, clone the source and launch the editor:
 
 ```bash
+git clone https://github.com/jonghyun0000/JHCutStudio.git
+cd JHCutStudio
 bash Scripts/build.sh
 bash Scripts/run.sh
 ```
 
-The app is created at `Build/JH CUT Studio.app`. The build uses local ad-hoc signing. It is not a Developer ID signed or notarized release. Run `build.sh` again after changing source; `run.sh` builds only when the app is absent.
+**Export your first MP4.** This exercise uses the image included in the checkout and works without a Whisper model.
 
-To select another installed toolchain without changing the system selection:
+1. In the app, press **⌘I**. Choose `Resources/Brand/JHCutStudio-logo-sRGB.png` from the cloned folder, then double-click the imported item in the media list to add it to the timeline.
+2. Press **Space** to preview. Press **⇧⌘S** and save a project such as `First Edit.jhcut`.
+3. Choose **H.264** in the project settings (the Korean label is **H.264 · 호환성**). Press **⌘E**, choose a new name such as `First Edit.mp4`, and open the finished movie in QuickTime Player. You should see the JH CUT Studio logo.
 
-```bash
-export JHCUT_DEVELOPER_DIR="/Library/Developer/CommandLineTools"
-export JHCUT_SDK="$(DEVELOPER_DIR="$JHCUT_DEVELOPER_DIR" xcrun --sdk macosx --show-sdk-path)"
-bash Scripts/build.sh
-```
-
-The full app needs a macOS 26+ SDK. The documented local CLT path is verified; some individual probes still assume CLT paths. The public generated-fixture CI lane selects full Xcode explicitly. SwiftPM is not the verified build route on the current development machine. See [installation details](docs/INSTALL-0.7.md).
+The locally signed app is at `Build/JH CUT Studio.app`. After editing the source, run the build again before launching. The build uses the developer tools selected by `xcode-select` or `DEVELOPER_DIR`. To use a different installed Xcode for this build, set `JHCUT_DEVELOPER_DIR` to its `Contents/Developer` directory. To use a specific installed macOS SDK, set `JHCUT_SDK` to its SDK directory. See [installation help](docs/INSTALL-0.7.md).
 
 ## First edit
 
