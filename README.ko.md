@@ -1,10 +1,14 @@
-# JH CUT Studio 0.7
+# JH CUT Studio
 
 [English](README.md) · [공개 사이트](https://jhcut-studio.jonghyun04.chatgpt.site) · [편집 시작 샘플](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [출시 준비 상태](docs/RELEASE-READINESS.md) · [기여 안내](CONTRIBUTING.md)
 
-Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 개발 버전은 **0.7.0, 빌드 8**이며 정식 Developer ID 서명·공증된 공개 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
+Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 개발 버전은 **0.8.0, 빌드 11**이며 정식 Developer ID 서명·공증된 공개 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
 
 저장소에 들어 있는 이미지로 [앱을 빌드하고 첫 MP4를 출력](#빌드와-실행)할 수 있습니다.
+
+## 54초 편집 데모
+
+공개 세로 샘플을 빌드 11에서 재생하고, 한 프레임에 멈춘 뒤 제목을 추가합니다. 실행취소·재실행과 ⌘K에서 대본을 여는 장면을 담았습니다. [실제 앱 조작 영상 보기](docs/media/editing-walkthrough.mp4)
 
 ## 실제 앱 화면
 
@@ -37,7 +41,7 @@ bash Scripts/run.sh
 
 ## 첫 편집
 
-한영 [첫 편집 가이드](docs/QUICKSTART.md)를 따라 시작할 수 있습니다. [공개 사이트](https://jhcut-studio.jonghyun04.chatgpt.site)에는 실제 앱 스크린샷 3장과 소스·[샘플 3종](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) 링크가 있습니다. 샘플 전용 prerelease는 MIT 고지를 포함한 생성 그래픽·수동 자막·수학적 테스트 화음이며 앱 설치 파일이나 음성 인식 정확도 데모가 아닙니다. 앱 설치 버튼은 비활성 상태이고 실제 사용 녹화는 아직 미완료입니다.
+한영 [첫 편집 가이드](docs/QUICKSTART.md)를 따라 시작할 수 있습니다. [공개 사이트](https://jhcut-studio.jonghyun04.chatgpt.site)에는 실제 앱 스크린샷 3장과 소스·[샘플 3종](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) 링크가 있습니다. 샘플 전용 prerelease는 MIT 고지를 포함한 생성 그래픽·수동 자막·수학적 테스트 화음이며 앱 설치 파일이나 음성 인식 정확도 데모가 아닙니다. 앱 설치 버튼은 비활성 상태이고 첫 출력은 위의 소스 빌드 안내를 따라 할 수 있습니다.
 
 1. 지원 영상을 가져와 타임라인에 배치합니다. 모델이 없어도 수동 편집·저장·출력이 됩니다.
 2. Space로 재생/일시정지, Cmd+B로 분할, Cmd+Z로 실행취소, Cmd+S로 저장합니다.

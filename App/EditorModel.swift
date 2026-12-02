@@ -1069,12 +1069,10 @@ final class EditorModel: ObservableObject {
         panel.title = UIL10n.text("영상 출력…"); panel.prompt = UIL10n.text("출력")
         panel.message = "\(project.sequence.width) × \(project.sequence.height) · \(frameRate.label) fps · \(codec.label)"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        if FileManager.default.fileExists(atPath: url.path) || exportQueue.contains(where: { $0.url == url }) { error = UIL10n.text("기존 파일 또는 대기 중인 출력과 다른 이름을 선택하세요."); return }
         do {
             guard loopStart.isFinite, loopEnd.isFinite, abs(loopStart) < 864000, abs(loopEnd) < 864000 else { throw ProjectError("출력 구간 시간을 확인하세요.") }
             let snapshot = exportRangeEnabled ? try TimelineRange.project(project, start: MediaTime(seconds: loopStart), end: MediaTime(seconds: loopEnd)) : project
-            exportQueue.append(QueuedExport(project: snapshot, baseURL: mediaBaseURL, url: url, codec: codec, bitRate: outputBitRate, captionScope: currentCaptionScope, sidecarSRT: exportSidecarSRT, subtitleRepresentation: subtitleExportScope))
-            startNextExport()
+            try enqueueExport(QueuedExport(project: snapshot, baseURL: mediaBaseURL, url: url, codec: codec, bitRate: outputBitRate, captionScope: currentCaptionScope, sidecarSRT: exportSidecarSRT, subtitleRepresentation: subtitleExportScope))
         } catch { self.error = error.localizedDescription }
     }
     func cancelExport() { exportJob?.cancel(); exportTask?.cancel() }

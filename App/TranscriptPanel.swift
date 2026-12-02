@@ -128,6 +128,8 @@ private struct TranscriptWordPanel: View {
     @State private var mode: TranscriptCutMode = .removeSelected
     @State private var preview: Result<TranscriptCutPlan, Error>?
     @State private var plannedSelection: Set<TranscriptWordID> = []
+    @State private var shortCandidate: ShortsCandidate?
+    @State private var followSubject = false
     @State private var query = ""
 
     var body: some View {
@@ -148,6 +150,15 @@ private struct TranscriptWordPanel: View {
                     .font(JH.Font.micro).foregroundStyle(.secondary)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
+                        if let shortCandidate {
+                            ShortsBoundaryEditor(model: model, candidate: shortCandidate) { self.shortCandidate = $0 }
+                            Toggle("피사체 따라가기 (자동 리프레임)", isOn: $followSubject)
+                                .toggleStyle(.checkbox).font(JH.Font.caption)
+                            Button("9:16 쇼츠 버전 만들기") {
+                                if followSubject { model.createShortsFollowingSubject([shortCandidate]) }
+                                else if model.createShorts([shortCandidate]) { self.shortCandidate = nil }
+                            }.buttonStyle(.jhPrimary)
+                        }
                         previewRanges
                         ForEach(sentences.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }) { sentence in
                             sentenceRow(sentence)
@@ -156,9 +167,18 @@ private struct TranscriptWordPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(minHeight: 72).layoutPriority(-1)
                 footer
+                if !selection.isEmpty && shortCandidate == nil {
+                    Button("선택 구절로 쇼츠 후보 만들기") {
+                        do { shortCandidate = try model.transcriptShortCandidate(selection) }
+                        catch { model.error = UIL10n.message(error.localizedDescription) }
+                    }.buttonStyle(.jhTool)
+                }
+            }
+            .onChange(of: model.selectedClipID) {
+                if shortCandidate?.clipID != model.selectedClipID { shortCandidate = nil }
             }
             .onChange(of: model.asyncDocumentRevision) { loadWords() }
-            .onChange(of: selection) { updatePlan() }
+            .onChange(of: selection) { shortCandidate = nil; updatePlan() }
             .onChange(of: mode) { updatePlan() }
         }
     }
@@ -227,6 +247,7 @@ private struct TranscriptWordPanel: View {
     }
 
     private func loadWords() {
+        shortCandidate = nil
         selection = []
         preview = nil
         bySentence = Dictionary(grouping: TranscriptEditing.words(in: model.project), by: { $0.id.sentenceID })

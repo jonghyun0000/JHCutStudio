@@ -1,5 +1,7 @@
 # 설치·실행 문제 해결 · 0.7
 
+**Development build 0.8.0 (11).** Follow the current [build and first-export instructions](../README.md#build-and-run). 빌드와 첫 출력은 [한국어 안내](../README.ko.md#빌드와-실행)를 따르세요.
+
 JH CUT Studio 개발판0.7.0 (빌드8). **현재 정식 서명·공증된 공개 다운로드는 없습니다.** 실제 확인 환경은 Apple Silicon M4/macOS27.2이며, macOS14는 배포 타깃입니다. 모든14이상/Intel/다른Mac 지원 인수를 완료한 뜻은 아닙니다. 동봉Whisper는arm64, 자막 번역은macOS26이상과설치언어팩이필요합니다. 최신[출시 준비 현황](RELEASE-READINESS.md)을 함께 확인하세요.
 
 ## 개발판 실행과 정식 설치 준비

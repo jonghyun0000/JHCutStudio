@@ -1,16 +1,20 @@
-# JH CUT Studio 0.7
+# JH CUT Studio
 
 > Public development source: publication, successful builds and supported installation are separate gates. Check the actual source revision and Release assets. See [source/evaluation boundaries](docs/PUBLIC-PRIVATE-VALIDATION.md).
 
 A local video editor for Mac, built for individual creators working with iPhone footage, short videos, interviews and promotional projects.
 
-Edit a multitrack timeline, create Korean, Japanese and English subtitle workflows, and export without an account, subscription or product watermark. Speech recognition runs on your Mac with an optional Whisper model.
+Edit a multitrack timeline, create Korean, Japanese and English subtitle workflows, and export without an account, subscription or product watermark. Speech recognition runs on your Mac using a supported system language or an optional Whisper model.
 
 [한국어 안내](README.ko.md) · [Project site](https://jhcut-studio.jonghyun04.chatgpt.site) · [Starter projects](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [Release readiness](docs/RELEASE-READINESS.md) · [Contributing](CONTRIBUTING.md)
 
-**Development build: 0.7.0, build 8.** Signed public downloads are still being prepared. The interface is primarily Korean. An App Language menu now offers partial English coverage for the main editing flow and model-installation consent; advanced tools and some diagnostics remain Korean. This project does not claim feature or performance parity with a commercial editor.
+**Development build 0.8.0 (11).** Signed public downloads are still being prepared. The interface is primarily Korean. An App Language menu now offers partial English coverage for the main editing flow and model-installation consent; advanced tools and some diagnostics remain Korean. This project does not claim feature or performance parity with a commercial editor.
 
 [Build the app and export your first MP4](#build-and-run) using an image included in this checkout.
+
+## See a real edit
+
+[Watch the 54-second editing walkthrough (MP4)](docs/media/editing-walkthrough.mp4). The video shows the public Vertical Story project in the build 11 development app. Watch playback stop on a frame, then follow a title edit, Undo and Redo, and the Command-K transcript panel.
 
 ## Actual app screenshots
 
@@ -115,6 +119,6 @@ Build/JHCutValidate "$JHCUT_DEMO_OUTPUT"
 
 See [CONTRIBUTING](CONTRIBUTING.md) for changes and evidence expectations, [SECURITY](SECURITY.md) for vulnerability reporting, and the [architecture](docs/ARCHITECTURE.md) for code locations. Bug, feature and pull request templates are included. See the [changelog](CHANGELOG.md), [roadmap](ROADMAP.md) and [beginner contribution briefs](docs/GOOD-FIRST-ISSUES.md).
 
-The [public bilingual site](https://jhcut-studio.jonghyun04.chatgpt.site) includes three actual app screenshots and links to the source and [three starter projects](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2). The sample-only prerelease contains MIT-licensed generated graphics, manual captions and mathematical test chords; it is not an app installer or an ASR accuracy demo. A signed/notarized app package, actual usage recording and contributor issues remain open. Stars are optional and will never be a download requirement. The long-term goal is 10,000 GitHub stars; downloads, successful first exports, returning users and useful contributions will also be tracked.
+The [public bilingual site](https://jhcut-studio.jonghyun04.chatgpt.site) includes three actual app screenshots and links to the source and [three starter projects](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2). The sample-only prerelease contains MIT-licensed generated graphics, manual captions and mathematical test chords; it is not an app installer or an ASR accuracy demo. The signed and notarized app package is pending. Stars are optional and will never be a download requirement. The long-term goal is 10,000 GitHub stars; downloads, successful first exports, returning users and useful contributions will also be tracked.
 
-A [90-day growth plan](docs/LAUNCH-GROWTH-90-DAYS.md) and [KO/EN launch drafts](docs/LAUNCH-COPY.md) are prepared. The site’s app-install button remains disabled. The written quickstart and screenshots do not replace the unfinished 30–60-second usage recording or installation acceptance on another Mac.
+A [90-day growth plan](docs/LAUNCH-GROWTH-90-DAYS.md) tracks first exports, returning users and contributions. The current installation path is to build from source.

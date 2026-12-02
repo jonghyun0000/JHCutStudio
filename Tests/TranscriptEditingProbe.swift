@@ -231,6 +231,47 @@ import JHCutCore
         check("Detached translations are rebound to matching changed pieces and hidden for review", detachedTranslations.count == 2 && detachedTranslations.allSatisfy { tr in
             detachedSources.contains { $0.id == tr.captionMetadata?.translatedFrom && $0.start == tr.start && $0.duration == tr.duration } && tr.captionHidden == true
         })
+        func shortRange(_ project: Project, _ start: Double, _ end: Double) throws -> Project {
+            var result = try TimelineRange.project(project, start: t(start), end: t(end))
+            try TranscriptEditing.trimCaptionsForRange(in: &result, original: project, start: t(start), end: t(end))
+            return result
+        }
+        var lockedCaptions = timed
+        lockedCaptions.sequence.tracks[2].isLocked = true
+        lockedCaptions.sequence.tracks[translationTrack].isLocked = true
+        let excerpt = try shortRange(lockedCaptions, 6.45, 7.35)
+        let excerptWords = TranscriptEditing.words(in: excerpt, sentenceID: originalID)
+        let excerptOriginal = CaptionQuery.entries(in: excerpt.sequence, role: .original).first?.clip
+        let excerptTranslation = CaptionQuery.entries(in: excerpt.sequence, role: .translation).first?.clip
+        check("Shorts trim measured words at the actual boundaries and start highlights at the new local origin",
+              excerptOriginal?.title?.text == "소개할 제품은" && excerptWords.map(\.text) == ["소개할","제품은"]
+                && excerptWords.map(\.start) == [.zero, t(0.45)] && excerptWords.map(\.end) == [t(0.35), t(0.85)])
+        check("Shorts retain partial translations hidden for review, also for locked source tracks",
+              excerptTranslation?.title?.text == "Today I will introduce this product" && excerptTranslation?.captionHidden == true
+                && excerptTranslation?.captionMetadata?.translatedFrom == originalID && excerpt.sequence.tracks[2].isLocked
+                && CaptionTranslationTracking.state(of: excerptTranslation!, source: excerptOriginal, language: "ko", recipe: nil) == .sourceChanged
+                && lockedCaptions.sequence.tracks[2].clips[3].title?.text == spoken.joined(separator: " "))
+        let paused = try shortRange(timed, 6.21, 6.28)
+        check("A retained inter-word pause has neither an original nor a stale translated caption",
+              CaptionQuery.entries(in: paused.sequence).isEmpty && paused.sequence.duration == t(0.07))
+        let untimed = try shortRange(timed, 1.25, 2)
+        check("Untimed partial captions retain their text without invented word times, partial translations stay hidden",
+              untimed.sequence.tracks[2].clips.first?.title?.text == "안녕하세요 여러분" && untimed.sequence.tracks[2].clips.first?.wordTiming == nil
+                && untimed.sequence.tracks[translationTrack].clips.first?.captionHidden == true)
+        let whole = try shortRange(timed, 5.3, 8.0)
+        let wholeSource = whole.sequence.tracks[2].clips[0], wholeTranslation = whole.sequence.tracks[translationTrack].clips[0]
+        check("Whole caption and current translation retain words, visibility and freshness after snapshot detachment",
+              wholeSource.title?.text == spoken.joined(separator: " ") && wholeTranslation.captionHidden != true
+                && CaptionTranslationTracking.state(of: wholeTranslation, source: wholeSource, language: "ko", recipe: nil) == .current)
+        var wrongSnapshot = try TimelineRange.project(timed, start: t(6), end: t(7))
+        let unchangedSnapshot = wrongSnapshot
+        check("A mismatched crop is rejected atomically",
+              rejected { try TranscriptEditing.trimCaptionsForRange(in: &wrongSnapshot, original: timed, start: t(6.45), end: t(7.35)) } != nil
+                && wrongSnapshot == unchangedSnapshot)
+        let excerptURL = root.appendingPathComponent("TranscriptExcerpt.jhcut")
+        try ProjectStore.save(excerpt, to: excerptURL)
+        check("Reopening an excerpt retains its clipped highlighted words and translation review visibility",
+              try ProjectStore.load(from: excerptURL).sequence == excerpt.sequence)
         let wordMovie = root.appendingPathComponent("word-cut.mp4")
         let reopenedWordDoc = try ProjectStore.load(from: wordDoc)
         try await ExportJob().export(plan: try await TimelineRenderer.build(project: reopenedWordDoc, documentURL: wordDoc), to: wordMovie) { _ in }

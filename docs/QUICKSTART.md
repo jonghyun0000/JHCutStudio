@@ -1,8 +1,8 @@
 # 첫 편집부터 MP4 출력까지 · First edit to MP4
 
-JH CUT Studio 0.7.0 (build 8). [English](#english) · [설치·문제 해결](INSTALL-0.7.md) · [현재 출시 상태](RELEASE-READINESS.md)
+JH CUT Studio 0.8.0 (build 11). [English](#english) · [설치·문제 해결](INSTALL-0.7.md) · [현재 출시 상태](RELEASE-READINESS.md)
 
-**현재 정식 서명·공증된 공개 다운로드는 없습니다.** 아래는 로컬 개발 빌드를 사용하는 안내이며, 다른 Mac의 설치 검증이나 30–60초 사용 녹화를 대신하지 않습니다. 개발자는 [빌드 안내](../README.md#build-and-run)에 따라 앱을 만드세요. 추후 공개 릴리스의 설치 파일·체크섬·지원 환경을 확인한 뒤 사용하는 설치 안내와 구분합니다.
+개발판은 README의 [빌드 안내](../README.ko.md#빌드와-실행)에서 시작하세요. [54초 앱 조작 데모](media/editing-walkthrough.mp4)에서 공개 샘플의 재생, 제목 편집, 실행취소와 대본 패널을 볼 수 있습니다. 서명·공증된 설치 파일은 준비 중입니다.
 
 ## 1. 편집할 자료 열기
 
@@ -44,7 +44,7 @@ shasum -a 256 -c JHCutStudio-0.7.0-Three-Samples.zip.sha256
 
 ## English
 
-There is **no verified signed/notarized public download yet**. Build the local development app using the [README](../README.md#build-and-run). These instructions are a written guide, not a usage recording, a signed-installation test or another-Mac acceptance.
+Build the app using the [README](../README.md#build-and-run). The [54-second walkthrough](media/editing-walkthrough.mp4) shows playback, a title edit, Undo/Redo and the transcript panel using the public sample. A signed installer is pending.
 
 1. **Open media or a starter project.** Use **File → Import Media… (⌘I)** and double-click a media item to add it to the timeline. Use supported SDR media; follow the explicit conversion guidance for supported HDR inputs. If you already have the separately supplied three-sample pack, extract it completely, keep each `Media` folder beside its document, and open `01-vertical-story/Project.jhcut` with **⌘O**. The pack is separate from the source ZIP: download the [sample ZIP](https://github.com/jonghyun0000/JHCutStudio/releases/download/samples-0.7.0-v2/JHCutStudio-0.7.0-Three-Samples.zip) and [SHA-256 sidecar](https://github.com/jonghyun0000/JHCutStudio/releases/download/samples-0.7.0-v2/JHCutStudio-0.7.0-Three-Samples.zip.sha256) from the [sample-only prerelease](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2). It is not an app installer. Verify the sidecar with the command above before extracting. Keep the included MIT `LICENSE` and `ASSET-NOTICE.md`. Its graphics, manually authored captions and mathematical test chords are generated examples, not real speech, finished music or an ASR accuracy demonstration. Opening these manual-caption projects does not require a Whisper model. The [public site](https://jhcut-studio.jonghyun04.chatgpt.site) includes actual app screenshots; a usage recording is still unfinished.
 2. **Play, pause and split.** Select the clip first, using **All Clips** if it is obscured. Selection can seek to its start. Press **Space** to play and again to pause inside the clip. Step with **← / →**, split with **⌘B**, undo with **⌘Z**, and redo with **⇧⌘Z**. Finish text entry and return focus to the timeline before using editing shortcuts.

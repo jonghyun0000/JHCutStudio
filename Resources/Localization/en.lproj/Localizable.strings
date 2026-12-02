@@ -1886,3 +1886,19 @@
 "배경음 비교는 위의 무음 기준 음량 대신 선택한 배경음을 사용합니다." = "Room tone matching uses your reference in place of the silence level above.";
 
 "ui.nl.targetChanged" = "The document or clip selection changed. Interpret your request again.";
+"대본에서 시간이 있는 단어를 선택하세요." = "Select words with measured timing in the transcript.";
+"하나의 쇼츠로 만들 연속된 구절을 선택하세요." = "Select one continuous phrase for this short.";
+"구절이 한 메인 영상 클립 안에 있어야 합니다." = "The phrase must fit inside a single main video clip.";
+"쇼츠 후보를 만든 타임라인이 바뀌었습니다. 후보를 다시 선택하세요." = "The timeline or selected clip changed. Choose the candidate again.";
+"쇼츠 경계가 영상 범위를 벗어나거나 서로 겹칩니다." = "The boundaries must stay within the clip and the end must follow the start.";
+"쇼츠 경계 조정" = "Adjust short boundaries";
+"조정한 구간 반복 재생" = "Loop the adjusted range";
+"선택 구절로 쇼츠 후보 만들기" = "Review selected phrase as a short";
+"9:16 쇼츠 버전 만들기" = "Create a 9:16 version";
+"ui.shorts.forwardFrame" = "Move %@ one frame later";
+"ui.shorts.backFrame" = "Move %@ one frame earlier";
+"시작" = "Start";
+"끝" = "End";
+"원본과 쇼츠 구간을 확인하세요." = "Check the source project and the short range.";
+"잘라낸 자막 위치가 원본 구간과 일치하지 않습니다." = "The trimmed caption timing does not match the source range.";
+"잘라낸 자막과 원본 구간이 일치하지 않습니다." = "The trimmed captions do not match the source range.";

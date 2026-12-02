@@ -137,8 +137,30 @@ struct QueuedExport: Identifiable {
         self.project = project; self.baseURL = baseURL; self.url = url; self.codec = codec; self.bitRate = bitRate; self.captionScope = captionScope; self.sidecarSRT = sidecarSRT; self.subtitleRepresentation = subtitleRepresentation
     }
     var status = "대기"
+
+    func reservesDestination(_ destination: URL) -> Bool {
+        guard status == "대기" || status == "출력 중" else { return false }
+        let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let otherParent = destination.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let path = parent.appendingPathComponent(url.lastPathComponent).path
+        let otherPath = otherParent.appendingPathComponent(destination.lastPathComponent).path
+        if path == otherPath { return true }
+        let volume = try? parent.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+        return volume?.volumeSupportsCaseSensitiveNames == false && path.caseInsensitiveCompare(otherPath) == .orderedSame
+    }
 }
 extension EditorModel {
+    func enqueueExport(_ request: QueuedExport) throws {
+        let path = request.url.path
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: path), (try? fm.destinationOfSymbolicLink(atPath: path)) == nil,
+              !exportQueue.contains(where: { $0.reservesDestination(request.url) }) else {
+            throw ProjectError(UIL10n.text("기존 파일 또는 대기 중인 출력과 다른 이름을 선택하세요."))
+        }
+        exportQueue.append(request)
+        startNextExport()
+    }
+
     func setExportPhase(_ phase: ExportPhase, jobID: UUID) {
         guard activeExportID == jobID else { return }
         activeExportPhase = phase
@@ -159,15 +181,21 @@ extension EditorModel {
         if phase == .quality { exportQualityStatus = "출력 파일 검사 \(Int(value * 100))%" }
     }
     func startNextExport() {
-        guard !isExporting, let request = exportQueue.first(where: { $0.status == "대기" }) else { return }
+        guard !isExporting, let index = exportQueue.firstIndex(where: { $0.status == "대기" }) else { return }
+        let request = exportQueue[index]
         var initial: ExportDeliveryReceipt
         do { initial = try ExportDeliveryReceipt(jobID: request.id, project: request.project, destination: request.url) }
-        catch { self.error = error.localizedDescription; return }
+        catch {
+            exportQueue[index].status = "실패"
+            self.error = error.localizedDescription
+            _ = saveExportJournal(request: request, status: "실패", extra: ["jobID": request.id.uuidString, "error": error.localizedDescription])
+            return
+        }
         initial.subtitles = request.sidecarSRT ? .waiting : .notRequested
         stopAudition(); isExporting = true; exportProgress = 0
         activeExportID = request.id; activeExportPhase = .sources
         lastQualityReport = nil; lastQualityReportURL = nil; exportQualityStatus = UIL10n.text("원본 확인 중…")
-        if let index = exportQueue.firstIndex(where: { $0.id == request.id }) { exportQueue[index].status = "출력 중" }
+        exportQueue[index].status = "출력 중"
         let job = ExportJob(videoBitRate: request.bitRate, codec: request.codec); exportJob = job
         exportRestartNote = nil
         job.onRestart = { [weak self] attempt, total in

@@ -57,10 +57,42 @@ extension EditorModel {
         return Result { try ShortsFinder.candidates(project: project, clipID: clip.id, signals: record.signals, options: options) }
     }
 
-    /// Plays the candidate's range on a loop so the user can judge it.
+    func transcriptShortCandidate(_ words: Set<TranscriptWordID>) throws -> ShortsCandidate {
+        guard !busyDocument else { throw ProjectError(UIL10n.text("다른 작업이 끝난 뒤 다시 시도하세요.")) }
+        let candidate = try ShortsFinder.transcriptCandidate(project: project, words: words)
+        selectClip(candidate.clipID)
+        return candidate
+    }
+
+    private func validateShortsSelection(_ candidates: [ShortsCandidate]) throws {
+        guard let (_, clip, _) = shortsSelection, !candidates.isEmpty,
+              candidates.allSatisfy({ $0.clipID == clip.id && $0.matches(project) }) else {
+            throw ProjectError(UIL10n.text("쇼츠 후보를 만든 타임라인이 바뀌었습니다. 후보를 다시 선택하세요."))
+        }
+    }
+
+    func nudgeShortsCandidate(_ candidate: ShortsCandidate, boundary: ShortsBoundary, forward: Bool) throws -> ShortsCandidate {
+        try validateShortsSelection([candidate])
+        return try ShortsFinder.nudged(candidate, project: project, boundary: boundary, forward: forward)
+    }
+
+    /// Preview the exact range which will be used to create the version.
     func previewShortsCandidate(_ candidate: ShortsCandidate) {
-        loopStart = candidate.timelineStart.seconds; loopEnd = candidate.timelineEnd.seconds; loopEnabled = true
-        seek(candidate.timelineStart.seconds)
+        guard !busyDocument, !isBuilding, plan != nil else { return }
+        do {
+            try validateShortsSelection([candidate])
+            pausePlayback()
+            stopAudition()
+            loopStart = candidate.timelineStart.seconds
+            loopEnd = candidate.timelineEnd.seconds
+            loopEnabled = true
+            seek(loopStart)
+            togglePlay()
+            // Normal play restarts at zero on the final frame. A one-frame review still starts at its in point.
+            if playing && playhead < loopStart - frameStep / 2 { seek(loopStart) }
+        } catch {
+            self.error = UIL10n.message(error.localizedDescription)
+        }
     }
 
     static func shortName(_ index: Int, _ candidate: ShortsCandidate) -> String {
@@ -70,6 +102,7 @@ extension EditorModel {
 
     /// Builds the vertical versions; with `paths`, the main footage follows the subject found in each candidate's range.
     func shortSequences(_ chosen: [ShortsCandidate], width: Int, height: Int, paths: [ReframePath]? = nil) throws -> [JHCutCore.Sequence] {
+        try validateShortsSelection(chosen)
         let existing = (project.derivedSequences ?? []).count + 1
         var sequences: [JHCutCore.Sequence] = []
         for (offset, candidate) in chosen.enumerated() {
@@ -118,6 +151,8 @@ extension EditorModel {
         guard !busyDocument else { error = UIL10n.text("다른 작업이 끝난 뒤 다시 시도하세요."); return }
         guard !chosen.isEmpty else { error = UIL10n.text("만들 쇼츠 후보를 먼저 선택하세요."); return }
         guard let (_, _, asset) = shortsSelection else { error = UIL10n.text("쇼츠 후보는 메인 영상 트랙의 영상 클립을 선택한 뒤 찾습니다."); return }
+        do { try validateShortsSelection(chosen) }
+        catch { self.error = UIL10n.message(error.localizedDescription); return }
         let ordered = chosen.sorted { $0.timelineStart < $1.timelineStart }
         let url = asset.resolvedURL(relativeTo: mediaBaseURL), snapshot = project
         pausePlayback(); stopAudition(); error = nil

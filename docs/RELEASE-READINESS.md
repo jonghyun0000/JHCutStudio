@@ -1,3 +1,11 @@
+# Development preview 0.8.0 (11)
+
+Build the native app from this checkout and follow the first-export instructions in the README. The included 54-second window recording uses the redistributable Vertical Story graphics sample. Public CI exercises generated inputs. A separate local iPhone test opened a 45-second clip, selected one of five silence candidates, removed 0.40 seconds, restored it with one Undo, and saved and reopened the 44.60-second edit.
+
+The current public release assets are sample projects. Developer ID signing, notarization and installation on another Mac remain pending. Independent human reference captions are required for transcription accuracy measurements.
+
+## Historical release evidence
+
 # Release readiness
 
 This is the public development source for **JH CUT Studio 0.7.0, build 8**. As of 2026-10-15 UTC (2026-10-16 KST), the reviewed source is published at main commit `5f77ae1bb30021f7317bd5b32955fb72c9a4af28` (tree `23e1c4f4d9234e3f70fa24c980be9da661776062`); its tree passed the hosted full-app/generated-fixture lane described below. This establishes that bounded compilation/regression result, not supported installation or full release acceptance. Maintainer-only media, transcripts, evaluation references and raw evidence remain outside this source tree.

@@ -122,7 +122,95 @@ import JHCutCore
         let probes = [1.25, 6.25, 12.25]
         let misses = probes.filter { AIEditingFixtures.blockFromFrequency(AIEditingFixtures.frequency(in: pcm, at: $0)) != AIEditingFixtures.block(atSource: openedSource + $0) }
         check("Its sound comes from the candidate's source range", misses.isEmpty, "source start \(openedSource) s; misses \(misses)")
+        try await verifyTranscriptShort(asset: asset, check: check)
         finish(rows)
+    }
+
+    @MainActor static func verifyTranscriptShort(asset: MediaAsset, check: (String, Bool, String) -> Void) async throws {
+        var source = Clip(name: "2x trimmed footage", assetID: asset.id, start: MediaTime(3,1),
+                          sourceStart: MediaTime(20,1), duration: MediaTime(4,1))
+        source.playbackRate = PlaybackRate(numerator: 2)
+        let words = ["before", "two", "three", "after"]
+        let cue = CaptionCue(start: MediaTime(20,1), duration: MediaTime(8,1), text: words.joined(separator: " "))
+        var caption = CaptionEditing.automaticClips(cues: [cue], source: source, style: Title(text: "", fontSize: 18))[0]
+        caption.wordTiming = CaptionWordTiming(words: words.enumerated().map {
+            CaptionWord(text: $1, start: Double($0), end: Double($0 + 1))
+        })
+        var project = Project(name: "Transcript short")
+        project.assets = [asset]
+        project.sequence.width = 320
+        project.sequence.height = 180
+        project.sequence.tracks[0].clips = [source]
+        project.sequence.tracks[2].clips = [caption]
+        let baseURL = root.appendingPathComponent("Trimmed source.jhcut")
+        try ProjectStore.save(project, to: baseURL)
+        let editor = EditorModel(recoveryStore: RecoveryStore(directory: root.appendingPathComponent("phrase-recovery")),
+                                 exportHistoryURL: root.appendingPathComponent("phrase-journal.json"))
+        editor.backupRoot = root.appendingPathComponent("phrase-backups")
+        editor.load(baseURL)
+        for _ in 0..<2000 {
+            if !editor.isBuilding && !editor.isLiveRendering { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let baseline = editor.project
+        let tokens = TranscriptEditing.words(in: baseline)
+        guard tokens.count == 4 else { throw ProjectError("Expected four measured fixture words") }
+        let nonadjacent = Set([tokens[0].id, tokens[2].id])
+        check("Unrelated words cannot silently include the skipped word",
+              (try? ShortsFinder.transcriptCandidate(project: baseline, words: nonadjacent)) == nil, "")
+        let candidate = try editor.transcriptShortCandidate(Set(tokens[1...2].map(\.id)))
+        let frame = baseline.sequence.frameRate.time(forFrame: 1)
+        check("Selected words map through timeline trim and 2x speed", candidate.clipID == source.id &&
+              candidate.timelineStart == MediaTime(4,1) && candidate.timelineEnd == MediaTime(6,1) &&
+              candidate.sourceStart == MediaTime(22,1) && candidate.sourceEnd == MediaTime(26,1), "")
+        let left = try editor.nudgeShortsCandidate(candidate, boundary: .start, forward: true)
+        let reviewed = try editor.nudgeShortsCandidate(left, boundary: .end, forward: false)
+        let sourceFrame = try frame.scaled(numerator: 2, denominator: 1)
+        check("Both handles advance exactly one timeline frame and two source frames",
+              reviewed.timelineStart == candidate.timelineStart + frame && reviewed.timelineEnd == candidate.timelineEnd - frame &&
+              reviewed.sourceStart == candidate.sourceStart + sourceFrame && reviewed.sourceEnd == candidate.sourceEnd - sourceFrame, "")
+        var ntsc = baseline
+        ntsc.sequence.frameRate = FrameRate(numerator: 30_000, denominator: 1001)
+        let ntscPhrase = try ShortsFinder.transcriptCandidate(project: ntsc, words: Set(tokens[1...2].map(\.id)))
+        let ntscStart = try ShortsFinder.nudged(ntscPhrase, project: ntsc, boundary: .start, forward: true)
+        check("NTSC boundary controls use the rational sequence frame rate",
+              ntscStart.timelineStart - ntscPhrase.timelineStart == MediaTime(1001,30_000) &&
+              ntscStart.sourceStart - ntscPhrase.sourceStart == MediaTime(1001,15_000), "")
+        let full = try ShortsFinder.transcriptCandidate(project: baseline, words: Set(tokens.map(\.id)))
+        check("Expanding either handle beyond the trimmed footage is refused",
+              (try? ShortsFinder.nudged(full, project: baseline, boundary: .start, forward: false)) == nil &&
+              (try? ShortsFinder.nudged(full, project: baseline, boundary: .end, forward: true)) == nil, "")
+        var changed = baseline
+        changed.sequence.tracks[0].clips[0].volume = 0.5
+        check("An edit within the same timeline invalidates the reviewed range",
+              (try? ShortsFinder.shortSequence(project: changed, candidate: reviewed, name: "stale")) == nil, "")
+        editor.selectClip(caption.id)
+        check("A changed clip selection refuses the reviewed short", !editor.createShorts([reviewed]) && editor.project == baseline, "")
+        editor.selectClip(source.id)
+        editor.previewShortsCandidate(reviewed)
+        check("Loop preview uses both edited edges without changing the project", editor.playing && editor.loopEnabled &&
+              editor.loopStart == reviewed.timelineStart.seconds && editor.loopEnd == reviewed.timelineEnd.seconds && editor.project == baseline, "")
+        editor.pausePlayback()
+        check("Create one independent 9:16 version in a single Undo step",
+              editor.createShorts([reviewed]) && editor.history.memoryUsage.undoCount == 1 &&
+              editor.project.sequence.width == 1080 && editor.project.sequence.height == 1920, "")
+        let result = editor.project
+        let picture = result.sequence.tracks[0].clips.first
+        let texts = CaptionQuery.entries(in: result.sequence, role: .original).map { $0.clip.title?.text }
+        check("The version retains the adjusted media range, rate and only the two spoken words",
+              picture?.sourceStart == reviewed.sourceStart && picture?.sourceDuration == reviewed.sourceEnd - reviewed.sourceStart &&
+              picture?.playbackRate == source.playbackRate && texts == ["two three"] &&
+              result.sequence.duration == reviewed.duration && TranscriptEditing.words(in: result).map(\.text) == ["two", "three"], "")
+        let document = root.appendingPathComponent("Reviewed phrase.jhcut")
+        editor.save(to: document)
+        let reopened = try ProjectStore.load(from: document)
+        let output = root.appendingPathComponent("Reviewed phrase.mp4")
+        try await ExportJob().export(plan: try await TimelineRenderer.build(project: reopened, documentURL: document), to: output) { _ in }
+        let media = try await MediaImporter.inspect(url: output)
+        check("Reopened edited phrase exports a vertical movie to the reviewed frame",
+              media.width == 1080 && media.height == 1920 && media.hasAudio && media.duration == reviewed.duration, "")
+        editor.undo()
+        check("Undo restores the full source sequence and word timing", editor.project == baseline, "")
     }
 
     static func finish(_ unused: [[String: Any]] = []) {

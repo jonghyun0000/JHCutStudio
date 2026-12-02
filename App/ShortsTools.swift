@@ -10,6 +10,9 @@ struct ShortsTools: View {
     @State private var keywordText = ""
     @State private var chosen: Set<Int> = []
     @State private var followSubject = true
+    @State private var adjusted: [Int: ShortsCandidate] = [:]
+    @State private var ranked: Result<[ShortsCandidate], Error>?
+    @State private var hasTranscript = false
 
     private var options: ShortsOptions {
         let keywords = keywordText.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -31,20 +34,21 @@ struct ShortsTools: View {
                 ProgressView(); Text(UIL10n.message(model.productivityStatus)).font(JH.Font.micro)
                 Button("분석 취소") { model.cancelProductivity() }.buttonStyle(.jhTool)
             } else {
-                Button(UIL10n.text(model.shortsAnalysisCoversSelection ? "다시 분석" : "쇼츠 후보 찾기")) { model.analyzeShorts(); chosen = [] }
+                Button(UIL10n.text(model.shortsAnalysisCoversSelection ? "다시 분석" : "쇼츠 후보 찾기")) { resetReview(); model.analyzeShorts() }
                     .buttonStyle(.jhTool).disabled(model.busyDocument)
             }
-            if model.shortsAnalysisCoversSelection {
-                if model.transcriptSentences.isEmpty {
+            if model.shortsAnalysisCoversSelection, let ranked {
+                if !hasTranscript {
                     Text("자동 자막을 먼저 만들면 문장 단위로 더 자연스럽게 자르고, 말소리 비율도 더 정확해집니다.").font(JH.Font.micro).foregroundStyle(.orange)
                 }
-                switch model.shortsCandidates(options: options) {
+                switch ranked {
                 case .success(let candidates):
                     if candidates.isEmpty {
                         Text("조건에 맞는 구간이 없습니다. 목표 길이를 줄여 보세요.").font(JH.Font.caption)
                     } else {
-                        ForEach(candidates) { candidate in row(candidate) }
-                        let picked = candidates.filter { chosen.contains($0.id) }
+                        let reviewed = candidates.map { adjusted[$0.id] ?? $0 }
+                        ForEach(reviewed) { candidate in row(candidate) }
+                        let picked = reviewed.filter { chosen.contains($0.id) }
                         Toggle("피사체 따라가기 (자동 리프레임)", isOn: $followSubject).toggleStyle(.checkbox).font(JH.Font.caption)
                         Button(UIL10n.format("ui.shorts.make", picked.count)) {
                             if followSubject { model.createShortsFollowingSubject(picked); chosen = [] }
@@ -58,20 +62,40 @@ struct ShortsTools: View {
                 }
             }
         }
+        .onAppear(perform: resetReview)
+        .onChange(of: model.shortsAnalysis) { resetReview() }
+        .onChange(of: options) { resetReview() }
+        .onChange(of: model.selectedClipID) { resetReview() }
+        .onChange(of: model.asyncDocumentRevision) { resetReview() }
+    }
+
+    private func resetReview() {
+        adjusted = [:]
+        chosen = []
+        hasTranscript = !model.transcriptSentences.isEmpty
+        ranked = model.shortsAnalysisCoversSelection ? model.shortsCandidates(options: options) : nil
     }
 
     private func row(_ candidate: ShortsCandidate) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let originalScore = adjusted[candidate.id] == nil
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Toggle(isOn: Binding(get: { chosen.contains(candidate.id) }, set: { on in if on { chosen.insert(candidate.id) } else { chosen.remove(candidate.id) } })) { EmptyView() }
                     .toggleStyle(.checkbox).labelsHidden().accessibilityLabel(Text(EditorModel.shortName(candidate.id + 1, candidate)))
                 Button(UIL10n.format("ui.shorts.range", timecode(candidate.timelineStart.seconds, fps: model.frameRate.fps), candidate.duration.seconds)) { model.previewShortsCandidate(candidate) }
                     .buttonStyle(.borderless).font(JH.Font.numeric(10)).help(Text("이 구간을 반복 재생합니다"))
                 Spacer()
-                Text(UIL10n.format("ui.shorts.score", Int((max(0, candidate.score) * 100).rounded()))).font(JH.Font.micro).foregroundStyle(.secondary)
+                if originalScore {
+                    Text(UIL10n.format("ui.shorts.score", Int((max(0, candidate.score) * 100).rounded()))).font(JH.Font.micro).foregroundStyle(.secondary)
+                }
             }
-            if !candidate.firstSentence.isEmpty { Text("“" + candidate.firstSentence + "”").font(JH.Font.micro).lineLimit(2) }
-            Text(candidate.reasons.map(Self.label).joined(separator: " · ")).font(JH.Font.micro).foregroundStyle(.secondary)
+            if originalScore {
+                if !candidate.firstSentence.isEmpty { Text("“" + candidate.firstSentence + "”").font(JH.Font.micro).lineLimit(2) }
+                Text(candidate.reasons.map(Self.label).joined(separator: " · ")).font(JH.Font.micro).foregroundStyle(.secondary)
+            }
+            DisclosureGroup("쇼츠 경계 조정") {
+                ShortsBoundaryEditor(model: model, candidate: candidate) { adjusted[candidate.id] = $0 }
+            }.font(JH.Font.caption)
         }.padding(.vertical, 2)
     }
 
@@ -85,5 +109,45 @@ struct ShortsTools: View {
         case .strongOpening: return UIL10n.text("시작부터 말소리")
         case .quiet(let percent): return UIL10n.format("ui.shorts.reason.quiet", percent)
         }
+    }
+}
+
+/// Both transcript and ranked candidates adjust the same source-mapped timeline range.
+struct ShortsBoundaryEditor: View {
+    @ObservedObject var model: EditorModel
+    let candidate: ShortsCandidate
+    let update: (ShortsCandidate) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            edge(.start, time: candidate.timelineStart, label: UIL10n.text("시작"))
+            edge(.end, time: candidate.timelineEnd, label: UIL10n.text("끝"))
+            Button("조정한 구간 반복 재생") { model.previewShortsCandidate(candidate) }
+                .buttonStyle(.jhTool).disabled(model.isBuilding || model.busyDocument)
+        }
+    }
+
+    private func edge(_ boundary: ShortsBoundary, time: MediaTime, label: String) -> some View {
+        HStack {
+            Text(label)
+            Text(verbatim: timecode(time.seconds, fps: model.fps)).font(JH.Font.numeric(10))
+            Spacer()
+            ForEach([false, true], id: \.self) { forward in
+                Button {
+                    do {
+                        let revised = try model.nudgeShortsCandidate(candidate, boundary: boundary, forward: forward)
+                        if model.playing && model.loopEnabled && model.loopStart == candidate.timelineStart.seconds && model.loopEnd == candidate.timelineEnd.seconds {
+                            model.previewShortsCandidate(revised)
+                        }
+                        update(revised)
+                    } catch { model.error = UIL10n.message(error.localizedDescription) }
+                } label: {
+                    Image(systemName: forward ? "plus" : "minus")
+                }
+                .buttonStyle(.jhTool)
+                .accessibilityLabel(Text(UIL10n.format(forward ? "ui.shorts.forwardFrame" : "ui.shorts.backFrame", label)))
+                .help(Text(UIL10n.format(forward ? "ui.shorts.forwardFrame" : "ui.shorts.backFrame", label)))
+            }
+        }.font(JH.Font.caption)
     }
 }

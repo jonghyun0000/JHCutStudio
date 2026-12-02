@@ -256,12 +256,12 @@ private final class Recorder<Value>: @unchecked Sendable {
               String(format: "blocked %@, %.3fs, status %@", appBlocked ? "yes" : "no", appCancelSeconds, app.exportQueue.first?.status ?? "none"))
         check("Editor publishes no movie for the cancelled request", !fm.fileExists(atPath: blockedRequest.url.path))
         StallingCompositor.arm(.off, at: 0)
-        let nextRequest = request("after-cancel", in: "app-cancel")
-        app.exportQueue.append(nextRequest); app.startNextExport()
+        let nextRequest = request("blocked", in: "app-cancel")
+        try app.enqueueExport(nextRequest)
         deadline = now() + 120
         while app.isExporting && now() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
         let after = fm.fileExists(atPath: nextRequest.url.path) ? try await MediaInspection.decode(nextRequest.url) : DecodedMovie()
-        check("The same editor exports normally right after the cancelled one", app.exportQueue.last?.status == "완료" && exact(after),
+        check("The same editor exports the cancelled filename after stopping the blocked render", app.exportQueue.last?.status == "완료" && exact(after),
               "\(app.exportQueue.last?.status ?? "none"); " + describe(after))
 
         // 6. The editor with the default 60-second timeout: one stall, the notice, then a complete movie.

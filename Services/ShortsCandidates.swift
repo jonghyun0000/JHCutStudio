@@ -49,12 +49,17 @@ public enum ShortsReason: Equatable, Codable, Sendable {
     case quiet(percent: Int)
 }
 
+public enum ShortsBoundary { case start, end }
+
 public struct ShortsCandidate: Identifiable, Equatable, Sendable {
-    public let id: Int
-    public let timelineStart: MediaTime
-    public let timelineEnd: MediaTime
-    public let sourceStart: MediaTime
-    public let sourceEnd: MediaTime
+    public fileprivate(set) var id: Int
+    public let clipID: UUID
+    fileprivate let origin: Project
+    public fileprivate(set) var timelineStart: MediaTime
+    public fileprivate(set) var timelineEnd: MediaTime
+    public fileprivate(set) var sourceStart: MediaTime
+    public fileprivate(set) var sourceEnd: MediaTime
+    public func matches(_ project: Project) -> Bool { origin == project }
     public let score: Double
     public let reasons: [ShortsReason]
     /// First sentence of the window (title suggestion); empty without captions.
@@ -222,7 +227,7 @@ public enum ShortsFinder {
             if sceneCount > 0 { reasons.append(.sceneChanges(count: sceneCount)) }
             if strongOpening { reasons.append(.strongOpening) }
             if quietShare >= 0.2 { reasons.append(.quiet(percent: Int((quietShare * 100).rounded()))) }
-            scored.append(ShortsCandidate(id: id, timelineStart: start, timelineEnd: end, sourceStart: source(start), sourceEnd: source(end), score: score,
+            scored.append(ShortsCandidate(id: id, clipID: clip.id, origin: project, timelineStart: start, timelineEnd: end, sourceStart: source(start), sourceEnd: source(end), score: score,
                                           reasons: reasons, firstSentence: inside.first?.text ?? ""))
             id += 1
         }
@@ -237,9 +242,61 @@ public enum ShortsFinder {
             if chosen.count == options.count { break }
         }
         return chosen.enumerated().map { index, value in
-            ShortsCandidate(id: index, timelineStart: value.timelineStart, timelineEnd: value.timelineEnd, sourceStart: value.sourceStart, sourceEnd: value.sourceEnd,
-                            score: value.score, reasons: value.reasons, firstSentence: value.firstSentence)
+            var ranked = value
+            ranked.id = index
+            return ranked
         }
+    }
+
+    /// The selected measured words must form one phrase within one main-track source clip.
+    public static func transcriptCandidate(project: Project, words selection: Set<TranscriptWordID>) throws -> ShortsCandidate {
+        let words = TranscriptEditing.words(in: project)
+        let picked = words.filter { selection.contains($0.id) }.sorted { $0.start < $1.start }
+        guard picked.count == selection.count, let first = picked.first, let end = picked.map(\.end).max() else {
+            throw ProjectError("대본에서 시간이 있는 단어를 선택하세요.")
+        }
+        let overlaps = TranscriptEditing.sentences(in: project).filter { $0.start < end && $0.end > first.start }
+        let pickedSentences = Set(selection.map(\.sentenceID))
+        guard overlaps.allSatisfy({ pickedSentences.contains($0.id) }),
+              !words.contains(where: { $0.start < end && $0.end > first.start && !selection.contains($0.id) }) else {
+            throw ProjectError("하나의 쇼츠로 만들 연속된 구절을 선택하세요.")
+        }
+        let parents = Set(overlaps.compactMap(\.parentClipID))
+        let clips = project.sequence.tracks.filter { $0.kind == .video }.flatMap(\.clips).filter { clip in
+            clip.start <= first.start && clip.end >= end && (parents.isEmpty || parents == [clip.id]) &&
+                project.assets.contains { $0.id == clip.assetID && $0.kind == .video }
+        }
+        guard clips.count == 1, let clip = clips.first else { throw ProjectError("구절이 한 메인 영상 클립 안에 있어야 합니다.") }
+        let rate = project.sequence.frameRate
+        let lo = max(clip.start, try TimelineCutting.frameBoundary(first.start, rate: rate, up: false))
+        let hi = min(clip.end, try TimelineCutting.frameBoundary(end, rate: rate, up: true))
+        let playback = clip.playbackRate ?? PlaybackRate()
+        return ShortsCandidate(id: 0, clipID: clip.id, origin: project, timelineStart: lo, timelineEnd: hi,
+            sourceStart: clip.sourceStart + playback.sourceDuration(for: lo - clip.start),
+            sourceEnd: clip.sourceStart + playback.sourceDuration(for: hi - clip.start),
+            score: 0, reasons: [], firstSentence: picked.map(\.text).joined(separator: " "))
+    }
+
+    /// Move to the adjacent timeline frame and map both edges back to the same source through the clip's rate.
+    public static func nudged(_ candidate: ShortsCandidate, project: Project, boundary: ShortsBoundary, forward: Bool) throws -> ShortsCandidate {
+        guard candidate.matches(project), let clip = project.sequence.tracks.lazy.flatMap(\.clips).first(where: { $0.id == candidate.clipID }) else {
+            throw ProjectError("쇼츠 후보를 만든 타임라인이 바뀌었습니다. 후보를 다시 선택하세요.")
+        }
+        let rate = project.sequence.frameRate
+        let edge = boundary == .start ? candidate.timelineStart : candidate.timelineEnd
+        let grid = try TimelineCutting.frameBoundary(edge, rate: rate, up: forward)
+        let next = grid == edge ? try grid.adding(rate.time(forFrame: forward ? 1 : -1)) : grid
+        let value = min(clip.end, max(clip.start, next))
+        let lo = boundary == .start ? value : candidate.timelineStart
+        let hi = boundary == .end ? value : candidate.timelineEnd
+        guard value != edge, lo < hi else { throw ProjectError("쇼츠 경계가 영상 범위를 벗어나거나 서로 겹칩니다.") }
+        let playback = clip.playbackRate ?? PlaybackRate()
+        var result = candidate
+        result.timelineStart = lo
+        result.timelineEnd = hi
+        result.sourceStart = clip.sourceStart + playback.sourceDuration(for: lo - clip.start)
+        result.sourceEnd = clip.sourceStart + playback.sourceDuration(for: hi - clip.start)
+        return result
     }
 
     // MARK: Making a short
@@ -247,8 +304,10 @@ public enum ShortsFinder {
     /// An independent vertical version of the candidate's range: every track trimmed to the range, new identities,
     /// titles resized for the new canvas, and footage of another shape set to fill the frame (centre crop).
     public static func shortSequence(project: Project, candidate: ShortsCandidate, name: String, width: Int = 1080, height: Int = 1920) throws -> Sequence {
+        guard candidate.matches(project) else { throw ProjectError("쇼츠 후보를 만든 타임라인이 바뀌었습니다. 후보를 다시 선택하세요.") }
         guard width > 0, height > 0 else { throw ProjectError("쇼츠 화면 크기를 확인하세요.") }
-        let range = try TimelineRange.project(project, start: candidate.timelineStart, end: candidate.timelineEnd)
+        var range = try TimelineRange.project(project, start: candidate.timelineStart, end: candidate.timelineEnd)
+        try TranscriptEditing.trimCaptionsForRange(in: &range, original: project, start: candidate.timelineStart, end: candidate.timelineEnd)
         var temporary = project; temporary.sequence = range.sequence; temporary.derivedSequences = nil
         var history = EditorHistory(project: temporary)
         try history.apply(.deriveSequence(name: name, width: width, height: height))
