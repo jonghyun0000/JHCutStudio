@@ -96,6 +96,47 @@ import JHCutCore
               UIL10n.message("선택 범위의 자막 트랙 잠금을 해제하세요: 자막 1", bundle: bundle, language: "en") == "Unlock the caption tracks in the selected range: 자막 1")
         check("The Korean UI shows messages unchanged", UIL10n.message("원본을 열 수 없습니다: A.mov", bundle: bundle, language: "ko") == "원본을 열 수 없습니다: A.mov")
         check("Every catalog template has matching %@ counts", UIL10n.templates(bundle: bundle, language: "en").allSatisfy { $0.output.components(separatedBy: "%@").count - 1 == $0.pattern.numberOfCaptureGroups } && !UIL10n.templates(bundle: bundle, language: "en").isEmpty)
+        // These strings are the persisted values produced by the export workflow, independent of UI language.
+        let oldSummary = "출력 검사 경고 · 경고 3개 · 자막 번인 확인 0/3"
+        let englishSummary = "Export check has warnings · Warnings: 3 · Burned-in captions verified 0/3"
+        let quoted = "재생 · 저장 · 100% %@\n다시 시도"
+        let observed = OutputQualityIssue(severity: .warning, code: "burnIn",
+            message: "출력 화면에서 자막이 확인되지 않음(일치 51%) · " + quoted, time: 0)
+        let observedBefore = observed
+        check("Existing Korean export summary renders in English and switches back", UIL10n.exportStatus(oldSummary, bundle: bundle, language: "en") == englishSummary
+              && UIL10n.exportStatus(oldSummary, bundle: bundle, language: "ko") == oldSummary)
+        check("Export warning translates only its generated heading and measured share",
+              UIL10n.exportIssue(observed, bundle: bundle, language: "en") == "Caption not detected in the exported frame (51% match) · " + quoted
+              && UIL10n.exportIssue(observed, bundle: bundle, language: "ko") == observed.message && observed == observedBefore)
+        let arbitrary = OutputQualityIssue(severity: .info, code: "unknown-future-field", message: quoted)
+        check("Unknown diagnostic details remain literal", UIL10n.exportIssue(arbitrary, bundle: bundle, language: "en") == quoted)
+        let error = OutputQualityIssue(severity: .error, code: "subtitleUnreadable", message: "SRT를 해석하지 못했습니다: " + quoted)
+        check("SRT error retains original underlying detail", UIL10n.exportIssue(error, bundle: bundle, language: "en") == "Could not read SRT: " + quoted)
+        let file = "저장 · 재생 · 100% %@.mp4"
+        let preserved = "영상 보존됨 · " + file + " · " + oldSummary
+        check("A saved video result translates the summary while preserving every filename character",
+              UIL10n.editorMessage(preserved, exportedFile: file, qualityStatus: oldSummary, bundle: bundle, language: "en") == "Video saved · " + file + " · " + englishSummary)
+        check("Saved projects and cancelled exports retain literal filenames under both languages",
+              UIL10n.editorMessage("저장됨 · " + file, bundle: bundle, language: "en") == "Saved · " + file
+              && UIL10n.editorMessage("출력 취소 · " + file, bundle: bundle, language: "en") == "Export cancelled · " + file
+              && UIL10n.editorMessage("출력 취소 · " + file, bundle: bundle, language: "ko") == "출력 취소 · " + file)
+        check("Export retry, progress and cancelled detail render in English", UIL10n.exportStatus("출력이 멈춰 처음부터 다시 출력합니다 · 2/3번째 시도", bundle: bundle, language: "en") == "Export stalled. Restarting from the beginning · Attempt 2/3"
+              && UIL10n.exportStatus("영상 출력 취소", bundle: bundle, language: "en") == "Video export cancelled"
+              && UIL10n.exportStatus("출력 파일 검사 37%", bundle: bundle, language: "en") == "Checking exported file: 37%")
+        check("All three codec label choices follow the picker and save-panel language",
+              ExportJob.Codec.allCases.map { UIL10n.text($0.label, bundle: bundle, language: "en") } == ["H.264 · Compatibility", "HEVC · High efficiency", "ProRes 422 · Editing"]
+              && ExportJob.Codec.allCases.allSatisfy { UIL10n.text($0.label, bundle: bundle, language: "ko") == $0.label })
+        let commandLabels = ["말로 편집하기", "편집 요청", "해석", "이렇게 편집합니다", "적용", "취소", "예시"]
+        check("Command popover headings, input label and buttons use the selected language",
+              commandLabels.map { UIL10n.text($0, bundle: bundle, language: "en") } == ["Edit by Request", "Edit request", "Interpret", "Planned edits", "Apply", "Cancel", "Examples"]
+              && commandLabels.allSatisfy { UIL10n.text($0, bundle: bundle, language: "ko") == $0 })
+        let trimRefusal = "앞에서 자를 길이가 전체 길이보다 짧아야 합니다."
+        check("Out-of-range command refusal switches with the app language",
+              UIL10n.text(trimRefusal, bundle: bundle, language: "en") == "The length to cut from the start must be shorter than the whole length."
+              && UIL10n.text(trimRefusal, bundle: bundle, language: "ko") == trimRefusal)
+        check("Command plan and parser rejection keep authored text intact",
+              UIL10n.format("ui.nl.title", bundle: bundle, language: "en", arguments: ["0:05.00", 3.0, quoted]).contains(quoted)
+              && UIL10n.format("ui.nl.fail.unknown", bundle: bundle, language: "en", arguments: [quoted]).contains(quoted))
         let empty = output.appendingPathComponent("Empty.bundle")
         try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: false)
         try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "studio.jhcut.probe.empty." + UUID().uuidString, "CFBundlePackageType": "BNDL"], format: .xml, options: 0).write(to: empty.appendingPathComponent("Info.plist"))
