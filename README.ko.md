@@ -2,7 +2,7 @@
 
 [English](README.md) · [공개 사이트](https://jhcut-studio.jonghyun04.chatgpt.site) · [편집 시작 샘플](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [출시 준비 상태](docs/RELEASE-READINESS.md) · [기여 안내](CONTRIBUTING.md)
 
-Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 개발 버전은 **0.8.0, 빌드 11**이며 정식 Developer ID 서명·공증된 공개 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
+Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 개발 버전은 **0.8.0, 빌드 11**입니다. [GitHub Releases에서 소스와 6초 단어 편집 샘플을 받을 수 있습니다](https://github.com/jonghyun0000/JHCutStudio/releases/tag/source-preview-0.8.0-build11). 정식 서명·공증한 Mac 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
 
 저장소에 들어 있는 이미지로 [앱을 빌드하고 첫 MP4를 출력](#빌드와-실행)할 수 있습니다.
 
@@ -55,6 +55,8 @@ bash Scripts/run.sh
 
 멀티트랙/연결 편집, 다중 선택, 리플/분할/트림, Undo/Redo, 프록시, 원본 기반 출력, 문서 백업/복구, 자막·원문/번역 연결, 6종 전환/블렌드, 도형 마스크와 선택 색 크로마키가 구현돼 있습니다. 한국어/영어 앱 언어 전환은 부분 범위이며 고급 도구·상세 오류에 한국어가 남아 있습니다. 개별 기능의 구현은 전체 사용자 인수나 모든 조건의 성능 보증이 아닙니다.
 
+빌드 11에서는 무음 후보를 미리 듣고 원하는 구간만 잘라낸 뒤 한 번에 되돌릴 수 있습니다. 단어 시간이 있는 대본에서 구절을 선택하면 해당 구간을 자르거나 길이를 조정할 수 있는 세로 쇼츠 후보를 만듭니다. 자동 리프레임·인물 배경 제거·색 스코프도 소스에 포함되어 있습니다.
+
 소재는 효과음112개·음악21곡·이미지225개입니다. 음악 중12곡은 기록 길이가2~3분입니다. [전체 credits](Resources/Library/CREDITS.md)와 각 소재 license를 함께 확인하세요.
 
 ## 지원 형식과 데이터 보호
@@ -65,13 +67,9 @@ bash Scripts/run.sh
 
 ## 기여와 검사
 
-소스에 연결된 통합 runner에는 유효한 Git HEAD가 있는 독립 체크아웃(예: 검토한 리비전의 clone)이 필요합니다. source-review ZIP은 `Scripts/build.sh`로 빌드할 수 있지만 Git 이력이 없으므로 아래 통합 검사를 ZIP 안에서 바로 실행할 수 없습니다. 검증할 브랜치·커밋을 직접 선택하고, 상위의 무관한 저장소를 이 소스의 Git 식별자로 사용하지 마세요. GitHub에 소스가 있는 것과 정식 서명된 공개 다운로드의 인수 완료는 별개입니다.
+소스에 연결된 통합 runner에는 유효한 Git HEAD가 있는 독립 체크아웃(예: 검토한 리비전의 clone)이 필요합니다. source-review ZIP은 `Scripts/build.sh`로 빌드할 수 있지만 Git 이력이 없으므로 통합 검사를 ZIP 안에서 바로 실행할 수 없습니다. 검증할 브랜치·커밋을 직접 선택하고, 상위의 무관한 저장소를 이 소스의 Git 식별자로 사용하지 마세요. GitHub에 소스가 있는 것과 정식 서명된 공개 다운로드의 인수 완료는 별개입니다.
 
-```bash
-python3 -B Scripts/verification-run.py --suites domain compatibility productivity ui-localization
-```
-
-domain에는 Xcode XCTest가 필요합니다. [공개 CI](.github/workflows/public-generated.yml)는 생성 fixture와 전체 앱 컴파일을 대상으로 합니다. 2026-10-16 KST(2026-10-15 UTC) [main hosted 검사](https://github.com/jonghyun0000/JHCutStudio/actions/runs/38773524663)는 `5f77ae1bb30021f7317bd5b32955fb72c9a4af28`의 전체 앱 빌드와 생성 검사 138개(domain 55, compatibility 46, productivity 37)를 통과했습니다. Python runner 10개와 workspace 검사 16개도 각각 별도로 통과했습니다. 진단 artifact에는 검증 index와 로그만 보존하며 출력·컴파일 바이너리는 포함하지 않습니다. [검증 범위와 한계](docs/RELEASE-READINESS.md#hosted-ci-evidence), [이후 Actions 결과](https://github.com/jonghyun0000/JHCutStudio/actions/workflows/public-generated.yml)를 확인하세요. 서명된 설치나 음성 인식 정확도를 입증한 결과는 아닙니다. 기본 전체 목록에는 비공개 실사 평가 입력/모델/언어팩이 필요한 검사가 포함됩니다. 개인 References와 결과 Artifacts는 이 공개 소스 후보에 포함하지 않습니다. private probe의 파일명은 로컬 평가 계약을 설명하며 임의 영상으로 대체해 같은 정확도 결과를 주장할 수 없습니다.
+[기여 안내](CONTRIBUTING.md#verify-the-affected-behavior)에 빠른 시작용 세 묶음과 [공개 CI](.github/workflows/public-generated.yml)의 전체 열한 묶음 명령이 있습니다. domain에는 Xcode XCTest가 필요합니다. 빌드 11의 [GitHub 검사](https://github.com/jonghyun0000/JHCutStudio/actions/runs/46813881149)에서 앱을 빌드하고 생성 자료 검사 472건을 통과했습니다. [최신 실행 목록](https://github.com/jonghyun0000/JHCutStudio/actions/workflows/public-generated.yml)에서 리비전별 결과를 확인하세요. 실제 촬영본·음성 모델·언어팩을 사용하는 로컬 검사에는 별도 입력이 필요합니다.
 
 사람 정답이 없으므로 실제 음성 정확도 CER/WER와 번역 의미 품질은 점수화하지 않습니다. 자동 테스트 통과를 전체 완성도 점수로 환산하지 않습니다. [35개 요구와 고급 로드맵](docs/GOAL-REQUIREMENTS-2026-10-11.md), [중립 원본 명세](docs/ORIGINAL-PRODUCT-SPEC-2026-10-11.txt), [출시 준비 상태](docs/RELEASE-READINESS.md)를 유지합니다.
 
