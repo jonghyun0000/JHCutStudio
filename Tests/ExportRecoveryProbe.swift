@@ -150,6 +150,19 @@ private final class Recorder<Value>: @unchecked Sendable {
         let baseSeconds = now() - started
         let base = try await MediaInspection.decode(baseURL)
         check("Normal export keeps exact frames, end time and audio samples", exact(base) && baseJob.restartCount == 0, describe(base) + String(format: ", %.2fs", baseSeconds))
+        // Check top-level ISO boxes: the small generated fixture uses 32-bit box sizes.
+        // A local-only writer can produce a decodable movie with its index after the media.
+        let movieBytes = try Data(contentsOf: baseURL)
+        var offset = 0
+        var firstMovieBox: String?
+        while offset + 8 <= movieBytes.count {
+            let length = movieBytes[offset..<(offset + 4)].reduce(0) { ($0 << 8) | Int($1) }
+            let type = String(decoding: movieBytes[(offset + 4)..<(offset + 8)], as: UTF8.self)
+            if type == "moov" || type == "mdat" { firstMovieBox = type; break }
+            guard length >= 8, length <= movieBytes.count - offset else { break }
+            offset += length
+        }
+        check("MP4 index precedes media so playback can begin during download", firstMovieBox == "moov")
         check("Normal export leaves no scratch folder", scratch(in: baseDirectory).isEmpty)
 
         // 2. One frame never arrives: the attempt is abandoned and the export restarts from the beginning.

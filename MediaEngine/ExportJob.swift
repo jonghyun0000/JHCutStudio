@@ -258,6 +258,9 @@ public final class ExportJob: @unchecked Sendable {
             reader.add(output); audioReader = reader; audioOutput = output
         }
         let writer = try AVAssetWriter(outputURL: temporary, fileType: codec == .proRes422 ? .mov : .mp4)
+        // AVAssetWriter may stage the whole media payload while putting the movie header first.
+        // Give it this attempt's private directory on the output volume for that final pass.
+        writer.directoryForTemporaryFiles = scratch
         writer.shouldOptimizeForNetworkUse = true
         let frameRate = 1.0 / plan.frameDuration.seconds
         var videoSettings: [String: Any] = [AVVideoCodecKey: codec.avCodec,
