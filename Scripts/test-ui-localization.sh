@@ -13,4 +13,7 @@ if [[ ! -d "$sdk" ]]; then sdk="$(xcrun --show-sdk-path)"; fi
   App/EditorModel.swift App/EditorProductivity.swift App/EditorWorkflow.swift App/EditorQuality.swift \
   App/EditorTransitions.swift App/EditorSpeedTools.swift App/EditorGeneratedMedia.swift App/ChromaColorConversion.swift \
   Tests/ProbeWorkspace.swift Tests/UILocalizationProbe.swift -o "$build_dir/UILocalizationProbe"
-JHCUT_UI_LOCALIZATION_RESOURCE_ROOT="$PWD/Resources/Localization" "$build_dir/UILocalizationProbe" "${1:-Artifacts/UILocalizationProbe}"
+resources="$(mktemp -d "${TMPDIR:-/tmp}/jhcut-ui-catalogs.XXXXXXXX")"
+trap 'rm -rf "$resources"' EXIT
+bash Scripts/bundle-localizations.sh "$resources"
+JHCUT_UI_LOCALIZATION_RESOURCE_ROOT="$resources" "$build_dir/UILocalizationProbe" "${1:-Artifacts/UILocalizationProbe}"

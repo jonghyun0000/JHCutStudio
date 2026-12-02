@@ -27,7 +27,7 @@ import JHCutCore
     }
     static func hashes(_ root: URL) throws -> [String: String] {
         var result: [String: String] = [:]
-        for code in ["ko", "en"] { result[code] = SHA256.hash(data: try Data(contentsOf: root.appendingPathComponent(code + ".lproj/Localizable.strings"))).map { String(format: "%02x", $0) }.joined() }
+        for code in UIL10n.supportedLanguages { result[code] = SHA256.hash(data: try Data(contentsOf: root.appendingPathComponent(code + ".lproj/Localizable.strings"))).map { String(format: "%02x", $0) }.joined() }
         return result
     }
     @MainActor static func main() throws {
@@ -46,6 +46,8 @@ import JHCutCore
         check("English first preference selects English without persisting", UIL10n.language(defaults: defaults, preferred: ["en-US", "ko-KR"]) == "en" && defaults.string(forKey: UIL10n.preferenceKey) == nil)
         check("Korean first preference selects Korean", UIL10n.language(defaults: defaults, preferred: ["ko-KR", "en-US"]) == "ko")
         check("Unsupported preferred language preserves Korean fallback", UIL10n.language(defaults: defaults, preferred: ["ja-JP"]) == "ko")
+        check("Chinese system preferences select the offered Simplified Chinese interface",
+              ["zh-Hans", "zh-CN", "zh-Hant-TW"].allSatisfy { UIL10n.language(defaults: defaults, preferred: [$0]) == "zh-Hans" })
         check("Empty preferred language list preserves Korean fallback", UIL10n.language(defaults: defaults, preferred: []) == "ko")
         defaults.set("en", forKey: UIL10n.preferenceKey)
         check("Saved English overrides Korean preference", UIL10n.language(defaults: defaults, preferred: ["ko-KR"]) == "en")
@@ -64,6 +66,10 @@ import JHCutCore
         language.selection = "xx"
         check("Observable rejects invalid language without overwriting persistence", language.selection == "en" && defaults.string(forKey: UIL10n.preferenceKey) == "en")
         check("New observable restores saved English", AppUILanguage(defaults: defaults, preferred: ["ko-KR"]).selection == "en")
+        language.selection = "zh-Hans"
+        check("Chinese preference survives a new app instance and overrides English",
+              AppUILanguage(defaults: defaults, preferred: ["en-US"]).locale.identifier == "zh-Hans")
+        let zh = try catalog(source.appendingPathComponent("zh-Hans.lproj/Localizable.strings"))
         let ko = try catalog(source.appendingPathComponent("ko.lproj/Localizable.strings")), en = try catalog(source.appendingPathComponent("en.lproj/Localizable.strings"))
         check("Real catalogs parse and contain first-use translations", !ko.isEmpty && en["미디어 가져오기…"] == "Import Media…" && en["저장하지 않은 변경사항이 있습니다."] == "You have unsaved changes.")
         check("Real catalog keys match exactly", Set(ko.keys) == Set(en.keys), "ko=\(ko.count) en=\(en.count)")
@@ -71,11 +77,22 @@ import JHCutCore
         check("Every declared caption format key exists in both catalogs", captionFormatKeys.isSubset(of: Set(ko.keys)) && captionFormatKeys.isSubset(of: Set(en.keys)))
         let mismatch = try ko.keys.filter { $0.hasPrefix("ui.") || captionFormatKeys.contains($0) }.sorted().filter { try specifiers(ko[$0]!) != specifiers(en[$0] ?? "") }
         check("Every declared format (ui.* and seven caption keys) preserves argument types widths and order", mismatch.isEmpty, mismatch.joined(separator: ", "))
+        let formattedKeys = en.keys.filter { $0.hasPrefix("ui.") || $0.contains("%@") || captionFormatKeys.contains($0) }
+        let chineseMismatch = try formattedKeys.filter { try specifiers(en[$0]!) != specifiers(zh[$0] ?? "") }
+        check("Chinese bundle has all UI keys and preserves every declared format argument",
+              Set(zh.keys) == Set(en.keys) && chineseMismatch.isEmpty, chineseMismatch.joined(separator: ", "))
         let fixture = output.appendingPathComponent("Fixture.bundle")
         try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: false)
-        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "studio.jhcut.probe.resources." + UUID().uuidString, "CFBundlePackageType": "BNDL", "CFBundleDevelopmentRegion": "ko", "CFBundleLocalizations": ["ko", "en"]], format: .xml, options: 0).write(to: fixture.appendingPathComponent("Info.plist"))
-        for code in ["ko", "en"] { try FileManager.default.copyItem(at: source.appendingPathComponent(code + ".lproj"), to: fixture.appendingPathComponent(code + ".lproj")) }
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "studio.jhcut.probe.resources." + UUID().uuidString, "CFBundlePackageType": "BNDL", "CFBundleDevelopmentRegion": "ko", "CFBundleLocalizations": UIL10n.supportedLanguages], format: .xml, options: 0).write(to: fixture.appendingPathComponent("Info.plist"))
+        for code in UIL10n.supportedLanguages { try FileManager.default.copyItem(at: source.appendingPathComponent(code + ".lproj"), to: fixture.appendingPathComponent(code + ".lproj")) }
         guard let bundle = Bundle(url: fixture) else { throw ProjectError("Resource fixture bundle unavailable") }
+        check("Chinese app resources cover import, timeline and export",
+              UIL10n.text("미디어 가져오기…", bundle: bundle, language: "zh-Hans") == "导入媒体…" &&
+              UIL10n.text("타임라인", bundle: bundle, language: "zh-Hans") == "时间线" &&
+              UIL10n.text("영상 출력", bundle: bundle, language: "zh-Hans") == "导出视频")
+        let sampleName = "韩语·서울·100% %@.jhcut"
+        check("Chinese status preserves multilingual user names verbatim",
+              UIL10n.format("ui.saved.file", bundle: bundle, language: "zh-Hans", arguments: [sampleName]) == "已保存 · " + sampleName)
         check("Actual helper reads English from temporary bundle", UIL10n.text("미디어 가져오기…", bundle: bundle, language: "en") == "Import Media…")
         check("Actual helper reads Korean from temporary bundle", UIL10n.text("미디어 가져오기…", bundle: bundle, language: "ko") == "미디어 가져오기…")
         check("English model guidance explicitly permits editing and export", UIL10n.text("자동 자막에는 음성 모델이 필요합니다. 모델 없이도 이 영상을 편집하고 출력할 수 있습니다.", bundle: bundle, language: "en") == "Auto captions need a speech model. You can edit and export this video now.")
@@ -206,7 +223,7 @@ import JHCutCore
         project.sequence.tracks[0].name = "저장"
         project.sequence.tracks[0].clips = [Clip(name: filename, title: Title(text: "일시정지\n자막 원문 100% %@"))]
         let original = project
-        for code in ["en", "ko", "en"] { language.selection = code; _ = UIL10n.format("ui.track.lock", bundle: bundle, language: code, arguments: [project.sequence.tracks[0].name]); _ = UIL10n.format("ui.saved.file", bundle: bundle, language: code, arguments: [project.name]) }
+        for code in ["zh-Hans", "en", "ko", "zh-Hans", "en"] { language.selection = code; _ = UIL10n.format("ui.track.lock", bundle: bundle, language: code, arguments: [project.sequence.tracks[0].name]); _ = UIL10n.format("ui.saved.file", bundle: bundle, language: code, arguments: [project.name]) }
         check("Language changes preserve actual Project names captions and clip names", project == original)
         check("User values equal to translation keys remain literal", UIL10n.format("ui.saved.file", bundle: bundle, language: "en", arguments: [project.name]) == "Saved · 새 프로젝트" && UIL10n.format("ui.track.lock", bundle: bundle, language: "en", arguments: [project.sequence.tracks[0].name]) == "Lock 저장")
         check("Original catalog bytes remain unchanged", try hashes(source) == beforeHashes)

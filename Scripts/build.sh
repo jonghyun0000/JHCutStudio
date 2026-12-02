@@ -35,10 +35,7 @@ cp "$build_dir/JHCutStudio" "$bundle/Contents/MacOS/JHCutStudio"
 cp "$build_dir/libJHCutCore.dylib" "$bundle/Contents/Frameworks/"
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
 # Bundle-root lproj directories are required for SwiftUI LocalizedStringKey lookup.
-for language in ko en; do
-  mkdir -p "$bundle/Contents/Resources/$language.lproj"
-  rsync -a --delete "Resources/Localization/$language.lproj/" "$bundle/Contents/Resources/$language.lproj/"
-done
+bash Scripts/bundle-localizations.sh "$bundle/Contents/Resources"
 mkdir -p "$bundle/Contents/Resources/Legal"
 cp LICENSE "$bundle/Contents/Resources/Legal/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$bundle/Contents/Resources/Legal/THIRD_PARTY_NOTICES.md"

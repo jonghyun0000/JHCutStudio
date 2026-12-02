@@ -18,9 +18,9 @@ struct CommandBarView: View {
 
         static func match(_ text: String) -> Self? {
             switch text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-            case "원클릭 자동 편집", "자동 편집", "one-click auto edit", "auto edit": return .automatic
-            case "대본 편집", "단어 편집", "edit transcript", "transcript editing": return .transcript
-            case "쇼츠 만들기", "make shorts", "create shorts": return .shorts
+            case "원클릭 자동 편집", "자동 편집", "one-click auto edit", "auto edit", "一键自动剪辑": return .automatic
+            case "대본 편집", "단어 편집", "edit transcript", "transcript editing", "文稿编辑": return .transcript
+            case "쇼츠 만들기", "make shorts", "create shorts", "查找短视频候选", "制作短视频": return .shorts
             default: return nil
             }
         }

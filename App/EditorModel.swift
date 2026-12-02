@@ -8,10 +8,16 @@ import JHCutCore
 /// App-only UI localization. It never rewrites project names, filenames, captions, or stored edits.
 /// Kept in this existing compilation unit so explicit EditorModel probe source lists remain valid.
 enum UIL10n {
+    static let supportedLanguages = ["ko", "en", "zh-Hans"]
     static let preferenceKey = "JHCutStudio.uiLanguage"
     static func language(defaults: UserDefaults = .standard, preferred: [String] = Locale.preferredLanguages) -> String {
-        if let saved = defaults.string(forKey: preferenceKey), ["ko", "en"].contains(saved) { return saved }
-        return preferred.first?.lowercased().hasPrefix("en") == true ? "en" : "ko"
+        if let saved = defaults.string(forKey: preferenceKey), supportedLanguages.contains(saved) { return saved }
+        guard let first = preferred.first else { return "ko" }
+        switch Locale.Language(identifier: first).languageCode?.identifier {
+        case "en": return "en"
+        case "zh": return "zh-Hans"
+        default: return "ko"
+        }
     }
     private static let formatFallbacks: [String: String] = [
         "ui.cutout.progress": "인물 배경 제거 중 · %ld%%",
@@ -156,7 +162,7 @@ enum UIL10n {
     ]
     static func text(_ key: String, bundle: Bundle = .main, language: String? = nil) -> String {
         let code = language ?? self.language()
-        guard ["ko", "en"].contains(code), let path = bundle.path(forResource: code, ofType: "lproj"),
+        guard supportedLanguages.contains(code), let path = bundle.path(forResource: code, ofType: "lproj"),
               let selected = Bundle(path: path) else { return formatFallbacks[key] ?? key }
         return selected.localizedString(forKey: key, value: formatFallbacks[key] ?? key, table: "Localizable")
     }
@@ -341,7 +347,7 @@ final class AppUILanguage: ObservableObject {
     @Published var selection: String {
         didSet {
             // App-specific preference only. Never writes AppleLanguages or system settings.
-            if !["ko", "en"].contains(selection) { selection = oldValue; return }
+            if !UIL10n.supportedLanguages.contains(selection) { selection = oldValue; return }
             defaults.set(selection, forKey: UIL10n.preferenceKey)
         }
     }
