@@ -76,7 +76,22 @@ for m in "${machos[@]}"; do [[ "$m" == "Contents/MacOS/"* ]] || codesign --force
 codesign --force --options runtime --sign - "$copy" 2>>"$work/sign.log" || signed=0
 [[ $signed == 1 ]] && ok "hardened-runtime signing of every component" || bad "signing failed" "$(cat "$work/sign.log")"
 codesign --verify --deep --strict "$copy" 2>"$work/verify.log" && ok "codesign --verify --deep --strict" || bad "strict verification" "$(cat "$work/verify.log")"
-codesign -dv "$copy" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)\|runtime' && ok "hardened runtime flag present" || bad "hardened runtime flag missing"
+# Capture the entire diagnostic before checking it. With pipefail, grep -q may close
+# its pipe while codesign is still writing, turning a valid signature into a failure.
+runtime_ok=1
+for i in "${!machos[@]}"; do
+  details="$work/signature-$i.txt"
+  if ! codesign --display --verbose=4 "$copy/${machos[$i]}" >"$details" 2>&1 ||
+     ! grep -Eq '^CodeDirectory .*flags=0x[[:xdigit:]]+\(([^(),]+,)*runtime(,[^(),]+)*\)' "$details"; then
+    bad "hardened runtime flag missing" "${machos[$i]} (see $details)"
+    runtime_ok=0
+  fi
+done
+if [[ $runtime_ok == 1 && ${#machos[@]} -gt 0 ]]; then
+  ok "hardened runtime flag present on every Mach-O"
+elif [[ ${#machos[@]} -eq 0 ]]; then
+  bad "no executable signatures to inspect"
+fi
 
 # 5. The signed copy still runs its recogniser (library loading under hardened runtime).
 "$copy/Contents/Resources/Whisper/whisper-cli" --help >/dev/null 2>&1; code=$?
