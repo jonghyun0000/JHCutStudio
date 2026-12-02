@@ -1,8 +1,8 @@
-# Development preview 0.8.0 (11)
+# Mac source starter 0.8.0 (14)
 
 Build the native app from this checkout and follow the first-export instructions in the README. The included 54-second window recording uses the redistributable Vertical Story graphics sample. Public CI exercises generated inputs. A separate local iPhone test opened a 45-second clip, selected one of five silence candidates, removed 0.40 seconds, restored it with one Undo, and saved and reopened the 44.60-second edit.
 
-The current public release assets are sample projects. Developer ID signing, notarization and installation on another Mac remain pending. Independent human reference captions are required for transcription accuracy measurements.
+The [Mac Starter](../README.md#download-and-open-your-first-project) packages the public source and example together. Earlier releases also include standalone samples and an exported short. Developer ID signing, notarization and installation on another Mac remain pending. Independent human reference captions are required for transcription accuracy measurements.
 
 ## Historical release evidence
 
