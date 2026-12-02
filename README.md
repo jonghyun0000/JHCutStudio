@@ -8,7 +8,7 @@ Edit a multitrack timeline, create Korean, Japanese and English subtitle workflo
 
 [한국어 안내](README.ko.md) · [Project site](https://jhcut-studio.jonghyun04.chatgpt.site) · [Starter projects](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [Release readiness](docs/RELEASE-READINESS.md) · [Contributing](CONTRIBUTING.md)
 
-**Development build 0.8.0 (11).** Signed public downloads are still being prepared. The interface is primarily Korean. An App Language menu now offers partial English coverage for the main editing flow and model-installation consent; advanced tools and some diagnostics remain Korean. This project does not claim feature or performance parity with a commercial editor.
+**Development build 0.8.0 (11).** [Download the source preview and the Six Words editing sample](https://github.com/jonghyun0000/JHCutStudio/releases/tag/source-preview-0.8.0-build11). A signed Mac installer is in preparation. The interface is primarily Korean. An App Language menu now offers partial English coverage for the main editing flow and model-installation consent; advanced tools and some diagnostics remain Korean. This project does not claim feature or performance parity with a commercial editor.
 
 [Build the app and export your first MP4](#build-and-run) using an image included in this checkout.
 
