@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import AVFoundation
 import ImageIO
+import CoreText
 import JHCutCore
 
 struct TimelineSurface: NSViewRepresentable {
@@ -254,8 +255,36 @@ final class TimelineCanvas: NSView {
         NSRect(x: x - 0.5, y: 9, width: 1, height: rulerHeight - 19).fill()
     }
     private func drawText(_ text: String, rect: NSRect, size: CGFloat, color: NSColor) {
-        let style = NSMutableParagraphStyle(); style.lineBreakMode = .byTruncatingTail
-        (text as NSString).draw(in: rect, withAttributes: [.font: NSFont.monospacedSystemFont(ofSize: size, weight: .medium), .foregroundColor: color, .paragraphStyle: style])
+        guard !text.isEmpty, rect.width > 0, rect.height > 0,
+              let context = NSGraphicsContext.current?.cgContext else { return }
+        // Draw the one-line label directly. The AppKit multiline typesetter can abort while
+        // repeatedly resolving the system monospaced font in a playing timeline.
+        let font = CTFontCreateWithName("Menlo" as CFString, size, nil)
+        let attributes: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+        ]
+        let firstLine = text.prefix { !$0.isNewline }
+        var line = CTLineCreateWithAttributedString(NSAttributedString(string: String(firstLine), attributes: attributes))
+        if CTLineGetTypographicBounds(line, nil, nil, nil) > rect.width {
+            let token = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributes))
+            guard let truncated = CTLineCreateTruncatedLine(line, rect.width, .end, token) else { return }
+            line = truncated
+        }
+        let oldTextMatrix = context.textMatrix, oldTextPosition = context.textPosition
+        context.saveGState()
+        defer {
+            context.restoreGState()
+            context.textMatrix = oldTextMatrix
+            context.textPosition = oldTextPosition
+        }
+        context.clip(to: rect)
+        context.translateBy(x: rect.minX, y: rect.minY + CTFontGetAscent(font))
+        context.scaleBy(x: 1, y: -1)
+        context.textMatrix = .identity
+        context.textPosition = .zero
+        context.setFillColor(color.cgColor)
+        CTLineDraw(line, context)
     }
     private func drawWaveform(_ peaks: [Float], clip: Clip, sourceDuration: Double, rect: NSRect, dimmed: Bool) {
         guard let model, !peaks.isEmpty, sourceDuration > 0, rect.width > 2 else { return }
