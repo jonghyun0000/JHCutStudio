@@ -4,6 +4,8 @@
 
 Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 개발 버전은 **0.7.0, 빌드 8**이며 정식 Developer ID 서명·공증된 공개 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
 
+저장소에 들어 있는 이미지로 [앱을 빌드하고 첫 MP4를 출력](#빌드와-실행)할 수 있습니다.
+
 ## 실제 앱 화면
 
 ![생성 Vertical Story 샘플을 연 한국어 편집기](docs/images/editor-ko.jpg)
@@ -16,12 +18,22 @@ Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하�
 
 Apple Silicon과 최신 Apple 개발 도구가 필요합니다. 현재 문서화된 개발 환경은 CLT Swift 6.3.3, macOS SDK 26.5, Swift 5 언어 모드입니다. deployment target macOS 14는 모든 macOS 14 이상 환경의 지원 인수가 끝났다는 뜻이 아닙니다. 번들 Whisper runtime은 arm64입니다.
 
+macOS 26 이상 SDK를 포함하는 Xcode 또는 Command Line Tools를 설치합니다. 터미널에서 소스를 내려받고 편집기를 실행하세요.
+
 ```bash
+git clone https://github.com/jonghyun0000/JHCutStudio.git
+cd JHCutStudio
 bash Scripts/build.sh
 bash Scripts/run.sh
 ```
 
-앱은 `Build/JH CUT Studio.app`에 만들어집니다. 소스를 변경했다면 build.sh를 다시 실행하세요. 로컬 ad-hoc 서명은 공증된 배포 서명과 다릅니다. [설치 안내](docs/INSTALL-0.7.md)에 모델·번역 언어팩·저장 공간 조건을 설명합니다.
+**첫 MP4 출력.** 저장소에 포함된 이미지를 사용합니다. Whisper 모델은 선택 사항입니다.
+
+1. 앱에서 **⌘I**를 눌러 방금 내려받은 폴더의 `Resources/Brand/JHCutStudio-logo-sRGB.png`를 선택합니다. 미디어 목록에서 해당 이미지를 두 번 클릭해 타임라인에 넣습니다.
+2. **Space**로 미리 봅니다. **⇧⌘S**를 눌러 프로젝트를 `첫 편집.jhcut` 같은 이름으로 저장합니다.
+3. 프로젝트 설정에서 **H.264 · 호환성**을 선택합니다. **⌘E**를 눌러 `첫 편집.mp4` 같은 새 이름으로 출력합니다. 완성된 파일을 QuickTime Player에서 열면 JH CUT Studio 로고가 보입니다.
+
+로컬 서명한 앱은 `Build/JH CUT Studio.app`에 있습니다. 소스를 수정하면 다시 빌드한 뒤 실행하세요. 빌드는 `xcode-select` 또는 `DEVELOPER_DIR`로 선택한 개발 도구를 사용합니다. 이 빌드에서 다른 Xcode를 쓰려면 `JHCUT_DEVELOPER_DIR`에 해당 Xcode의 `Contents/Developer` 경로를, 특정 macOS SDK를 쓰려면 `JHCUT_SDK`에 설치된 SDK 경로를 지정하세요. [설치 안내](docs/INSTALL-0.7.md)
 
 ## 첫 편집
 

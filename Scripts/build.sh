@@ -1,29 +1,33 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Process-local toolchain selection. Does not change xcode-select or accept licenses.
-export DEVELOPER_DIR="${JHCUT_DEVELOPER_DIR:-/Library/Developer/CommandLineTools}"
-toolchain="$DEVELOPER_DIR/usr/bin"
-if [[ ! -x "$toolchain/swiftc" ]]; then
-  toolchain="$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+# Resolve both the compiler and the SDK from the developer tools selected on this Mac.
+# JHCUT_DEVELOPER_DIR still lets CI or a contributor select one for this process.
+if [[ -n "${JHCUT_DEVELOPER_DIR:-}" ]]; then export DEVELOPER_DIR="$JHCUT_DEVELOPER_DIR"; fi
+if ! compiler="$(xcrun --sdk macosx --find swiftc)"; then
+  echo 'Install or select Apple developer tools with Swift and the macOS 26+ SDK.' >&2
+  exit 1
 fi
-sdk="${JHCUT_SDK:-$DEVELOPER_DIR/SDKs/MacOSX26.5.sdk}"
-if [[ ! -d "$sdk" ]]; then sdk="$(xcrun --show-sdk-path)"; fi
+sdk="${JHCUT_SDK:-$(xcrun --sdk macosx --show-sdk-path)}"
+if [[ ! -d "$sdk" ]]; then
+  echo "macOS SDK directory does not exist: $sdk" >&2
+  exit 1
+fi
 arch="$(uname -m)"
 build_dir="${JHCUT_BUILD_DIR:-Build}"
 mkdir -p "$build_dir"
 flags=(-swift-version 5 -target "$arch-apple-macos14.0" -sdk "$sdk" -O -g)
 core=(Domain/*.swift Persistence/*.swift MediaEngine/*.swift)
 if compgen -G 'Services/*.swift' > /dev/null; then core+=(Services/*.swift); fi
-echo "Building core with $toolchain/swiftc and $sdk"
-"$toolchain/swiftc" "${flags[@]}" -emit-library -emit-module -enable-testing -module-name JHCutCore \
+echo "Building core with $compiler and $sdk"
+"$compiler" "${flags[@]}" -emit-library -emit-module -enable-testing -module-name JHCutCore \
   -emit-module-path "$build_dir/JHCutCore.swiftmodule" -Xlinker -install_name -Xlinker @rpath/libJHCutCore.dylib \
   "${core[@]}" -o "$build_dir/libJHCutCore.dylib"
 echo "Building editor and validation tool"
-"$toolchain/swiftc" "${flags[@]}" -parse-as-library -I "$build_dir" -L "$build_dir" -lJHCutCore \
+"$compiler" "${flags[@]}" -parse-as-library -I "$build_dir" -L "$build_dir" -lJHCutCore \
   -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   App/*.swift -o "$build_dir/JHCutStudio"
-"$toolchain/swiftc" "${flags[@]}" -parse-as-library -I "$build_dir" -L "$build_dir" -lJHCutCore \
+"$compiler" "${flags[@]}" -parse-as-library -I "$build_dir" -L "$build_dir" -lJHCutCore \
   -Xlinker -rpath -Xlinker @executable_path Validation/*.swift -o "$build_dir/JHCutValidate"
 bundle="$build_dir/JH CUT Studio.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$bundle/Contents/Resources"
