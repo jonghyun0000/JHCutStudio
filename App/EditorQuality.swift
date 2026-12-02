@@ -600,14 +600,15 @@ extension EditorModel {
             let report = StartupDiagnostics.run(.current(translationPairs: pairs))
             diagnostics = report
             if alertOnError, report.hasErrors {
-                let alert = NSAlert(); alert.messageText = "JH CUT Studio 설치 점검"
-                alert.informativeText = report.items.filter { $0.level == .error }.map { "• \($0.title)\n  \($0.advice)" }.joined(separator: "\n\n")
-                alert.addButton(withTitle: "확인"); alert.runModal()
+                let alert = NSAlert(); alert.messageText = UIL10n.text("JH CUT Studio 설치 점검")
+                alert.informativeText = report.items.filter { $0.level == .error }.map { UIL10n.installationItem($0) }.map { "• \($0.title)\n  \($0.advice)" }.joined(separator: "\n\n")
+                alert.addButton(withTitle: UIL10n.text("확인")); alert.runModal()
             }
         }
     }
     func copyDiagnostics() {
-        guard let report = diagnostics else { return }
+        guard var report = diagnostics else { return }
+        report.items = report.items.map { UIL10n.installationItem($0) }
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report.text, forType: .string)
         message = UIL10n.text("진단 정보를 복사했습니다. 문의할 때 붙여 넣으세요(개인 파일 내용은 포함되지 않습니다).")
     }
