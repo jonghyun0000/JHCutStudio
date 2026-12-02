@@ -4,6 +4,7 @@ import JHCutCore
 /// “Tell the editor what to do”: type a request, review the steps it understood, then apply them as one Undo.
 struct CommandBarView: View {
     @Environment(\.locale) private var uiLocale
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: EditorModel
     @State private var request = ""
     @State private var interpretation: NLInterpretation?
@@ -30,7 +31,13 @@ struct CommandBarView: View {
     var body: some View {
         let _ = uiLocale.identifier
         VStack(alignment: .leading, spacing: 10) {
-            Text(UIL10n.text("말로 편집하기")).font(JH.Font.sectionTitle)
+            HStack {
+                Text(UIL10n.text("말로 편집하기")).font(JH.Font.sectionTitle)
+                Spacer()
+                Button { dismiss() } label: { Image(systemName: "xmark") }
+                    .jhIconLabel("닫기", hint: "Esc")
+                    .keyboardShortcut(.cancelAction)
+            }
             HStack {
                 TextField(UIL10n.text("예: 앞 3초 잘라줘 그리고 배경음악 볼륨 30%로"), text: Binding(get: { request }, set: setRequest))
                     .textFieldStyle(.roundedBorder).focused($focused)
@@ -95,7 +102,11 @@ struct CommandBarView: View {
         }
         .padding(JH.Space.l)
         .frame(width: 420)
-        .onAppear { focused = true }
+        .defaultFocus($focused, true)
+        .task {
+            await Task.yield()
+            focused = true
+        }
         .onDisappear { pending?.cancel() }
         .onChange(of: model.commandTarget) { _, _ in
             pending?.cancel()
