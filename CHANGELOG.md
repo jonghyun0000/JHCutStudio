@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 0.8.0 build 13 · development
+
+- Give each export its own writer temporary directory on the output volume. This addresses a long H.264 export that encoded all frames and then stalled while finalizing the MP4. Network-optimized output stays enabled.
+
 ## 0.8.0 build 12 · development
 
 - Fixed a subtitle that could appear twice when fast recognition joined speech across a gap. If a line spans two or more joined pieces, the editor uses the original audio's speech evidence to place it. Genuine spoken repetitions remain editable. Starting a new transcription uses the revised timing policy.
