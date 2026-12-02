@@ -109,10 +109,94 @@ import JHCutCore
   var legacy=expectation;legacy.previewPlan=nil
   let legacyReport=try await OutputQuality.check(output:movie,expectation:legacy)
   qaCheck("missing composited reference remains unverified",legacyReport.checks?.first {$0.id=="effects"}?.checked==0 && legacyReport.burnIn.allSatisfy {$0.verified==nil})
+  try await checkWordHighlights(in: root, check: qaCheck)
   try JSONSerialization.data(withJSONObject:rows,options:[.prettyPrinted,.sortedKeys]).write(to:root.appendingPathComponent("all-checks.json"),options:.withoutOverwriting)
   let failures=rows.filter {$0["passed"] as? Bool != true}.count
   print("DYNAMIC_PIXEL_RESULT checks=\(rows.count) failures=\(failures)")
   guard failures==0 else {exit(1)}
   print("PASS Dynamic preview/export samples and independent geometry/reveal oracles")
  }
+ /// Exercise normal comparison against correct and deliberately incorrect rendered files.
+ @MainActor static func checkWordHighlights(in root: URL, check: (String, Bool, String) -> Void) async throws {
+     var project = Project(name: "Generated word-colour control")
+     project.sequence.width = 640
+     project.sequence.height = 360
+     let text = "I read this sentence"
+     var style = TextStyle(padding: 0, shadow: false)
+     style.highlightHex = "FFE55B"
+     var measured = Clip(name: "measured", duration: MediaTime(seconds: 2),
+                         title: Title(text: text, fontSize: 52, x: 0.5, y: 0.5, style: style))
+     measured.captionRole = .original
+     measured.wordTiming = CaptionWordTiming(words: [
+         CaptionWord(text: "I", start: 0.2, end: 1.26), CaptionWord(text: "read", start: 1.26, end: 1.47),
+         CaptionWord(text: "this", start: 1.47, end: 1.7), CaptionWord(text: "sentence", start: 1.7, end: 2)
+     ])
+     var estimated = Clip(name: "estimated moving", start: MediaTime(seconds: 2), duration: measured.duration, title: measured.title)
+     estimated.title?.text = "We move now"
+     estimated.captionRole = .original
+     estimated.keyframes = [
+         TransformKeyframe(time: .zero, transform: ClipTransform(x: -30)),
+         TransformKeyframe(time: estimated.duration, transform: ClipTransform(x: 30))
+     ]
+     var plain = Clip(name: "static control", start: MediaTime(seconds: 4), duration: measured.duration,
+                      title: Title(text: "PLAIN WORDS", fontSize: 48, x: 0.5, y: 0.5))
+     plain.captionRole = .original
+     project.sequence.tracks[2].clips = [measured, estimated, plain]
+     let reference = try await TimelineRenderer.build(project: project)
+     let expected = OutputExpectation.from(project: project, plan: reference)
+
+     func compare(_ name: String, plan: RenderPlan) async throws -> OutputQualityReport {
+         let url = root.appendingPathComponent(name + ".mp4")
+         try await ExportJob().export(plan: plan, to: url) { _ in }
+         let report = try await OutputQuality.check(output: url, expectation: expected)
+         _ = try OutputQuality.write(report, to: root.appendingPathComponent("Reports"), name: name)
+         return report
+     }
+     let real = try await compare("word-colour", plan: reference)
+     check("Measured, estimated moving and plain captions verify at all three frames each",
+           real.passed && real.burnIn.count == 9 && real.burnIn.allSatisfy { $0.verified == true }, real.summary)
+
+     var noHighlight = project
+     for index in [0, 1] { noHighlight.sequence.tracks[2].clips[index].title?.style?.highlightHex = nil }
+     let missingColour = try await compare("word-colour-disabled", plan: TimelineRenderer.build(project: noHighlight))
+     let start = missingColour.burnIn.first { $0.captionIndex == 0 && $0.phase == "start" }
+     let middle = missingColour.burnIn.first { $0.captionIndex == 0 && $0.phase == "middle" }
+     check("A plain frame before the first measured word verifies; an uncoloured short active word fails",
+           start?.verified == true && middle?.verified == false, missingColour.summary)
+     let movingSamples = missingColour.burnIn.filter { $0.captionIndex == 1 }
+     let plainSamples = missingColour.burnIn.filter { $0.captionIndex == 2 }
+     check("Missing highlight on moving words fails while the ordinary static caption still passes",
+           movingSamples.count == 3 && movingSamples.allSatisfy { $0.verified == false }
+           && plainSamples.count == 3 && plainSamples.allSatisfy { $0.verified == true }, missingColour.summary)
+
+     var wrongColour = project
+     wrongColour.sequence.tracks[2].clips[0].title?.style?.highlightHex = "EE38F2"
+     let wrongPaint = try await compare("wrong-highlight-colour", plan: TimelineRenderer.build(project: wrongColour))
+     let wrongPaintSamples = wrongPaint.burnIn.filter { $0.captionIndex == 0 && $0.phase != "start" }
+     check("The right word painted with the wrong highlight colour fails both active samples",
+           wrongPaintSamples.count == 2 && wrongPaintSamples.allSatisfy { $0.verified == false }, wrongPaint.summary)
+
+     var wrongTiming = project
+     wrongTiming.sequence.tracks[2].clips[0].wordTiming = nil
+     let wrong = try await compare("wrong-word-at-midpoint", plan: TimelineRenderer.build(project: wrongTiming))
+     let wrongMiddle = wrong.burnIn.first { $0.captionIndex == 0 && $0.phase == "middle" }
+     check("A real highlight on a different word at the requested frame fails",
+           wrongMiddle?.verified == false, wrong.summary)
+
+     let black = root.appendingPathComponent("empty-word-caption-backdrop.png")
+     try Fixtures.writePNG(to: black, width: 640, height: 360) { context in
+         context.setFillColor(CGColor(gray: 0, alpha: 1))
+         context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+     }
+     var asset = try await MediaImporter.inspect(url: black)
+     asset.duration = project.sequence.duration
+     var missing = project
+     missing.assets = [asset]
+     missing.sequence.tracks[2].clips = []
+     missing.sequence.tracks[0].clips = [Clip(name: "backdrop", assetID: asset.id, duration: asset.duration)]
+     let absent = try await compare("missing-word-captions", plan: TimelineRenderer.build(project: missing))
+     check("A caption-free movie fails all nine ordinary, highlighted and moving samples",
+           absent.burnIn.count == 9 && absent.burnIn.allSatisfy { $0.verified == false }, absent.summary)
+ }
+
 }

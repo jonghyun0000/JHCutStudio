@@ -31,7 +31,7 @@ public struct OutputMeasurement: Codable, Equatable, Sendable {
 public struct CaptionBurnInResult: Codable, Equatable, Sendable {
     public var time: Double
     public var text: String
-    /// Share of the caption's solid glyph pixels found with the same colour in the output frame.
+    /// Colour agreement of visible glyph interiors. For an active word, both its pixels and the other words must agree.
     public var matchShare: Double?
     public var verified: Bool?
     public var note: String?
@@ -154,6 +154,7 @@ public struct ExpectedCaption: Sendable {
     public var fadeIn: Double
     public var fadeOut: Double
     public var pixelExclusionReason: String?
+    /// Supplies clip-local word timing or transforms for time-dependent pixel comparisons.
     public var dynamicClip: Clip?
     public init(title: Title, start: Double, end: Double, isCaption: Bool, pixelComparable: Bool, fadeIn: Double, fadeOut: Double, language: String? = nil, pixelExclusionReason: String? = nil) {
         self.dynamicClip = nil
@@ -213,7 +214,9 @@ public struct OutputExpectation: Sendable {
                     pixelComparable: reasons.isEmpty, fadeIn: clip.fadeIn?.seconds ?? 0, fadeOut: clip.fadeOut?.seconds ?? 0,
                     language: clip.captionMetadata?.language, pixelExclusionReason: reasons.isEmpty ? nil : reasons.joined(separator: ", "))
                 // Transition families require their outgoing/incoming contexts, not an isolated title mask.
-                if !reasons.isEmpty, clip.transition == nil, track.transitionContext == nil { expected.dynamicClip = clip }
+                if (!reasons.isEmpty || title.style?.highlightHex != nil), clip.transition == nil, track.transitionContext == nil {
+                    expected.dynamicClip = clip
+                }
                 return expected
             }
         }.sorted { $0.start < $1.start }
@@ -369,8 +372,10 @@ public enum OutputQuality {
         for (n, i) in picks.enumerated() {
             try Task.checkCancellation()
             let c = captions[i]
+            // Word colour changes even when the caption's layout is static.
+            let needsReference = !c.pixelComparable || c.title.style?.highlightHex != nil
             let background: AVAssetImageGenerator?
-            if let clip = c.dynamicClip, !c.pixelComparable, let plan = expectation.previewPlan {
+            if needsReference, let clip = c.dynamicClip, let plan = expectation.previewPlan {
                 background = try? DynamicCaptionPixels.background(plan: plan, clipID: clip.id)
             } else { background = nil }
             // Frame numbers are in the output clock. End is exclusive; avoid native fades.
@@ -421,9 +426,9 @@ public enum OutputQuality {
                 }
                 do {
                     let result: (share: Double?, actualTime: Double)
-                    if dynamic, let clip = c.dynamicClip, let preview, let background {
+                    if needsReference, let clip = c.dynamicClip, let preview, let background {
                         result = try await dynamicMatchShare(clip: clip, expectedTitle: c.title, preview: preview, background: background, generator: generator, time: t, width: expectation.width, height: expectation.height, requestedTime: requested)
-                    } else if dynamic {
+                    } else if needsReference {
                         result = (nil, t)
                     } else { result = try await matchShare(caption: c.title, generator: generator, time: t, width: expectation.width, height: expectation.height, requestedTime: requested) }
                     frameCount += 1
@@ -432,7 +437,7 @@ public enum OutputQuality {
                     let verified = share.map { $0 >= 0.6 }
                     if verified == nil { complete = false }
                     burnIn.append(CaptionBurnInResult(time: t, text: c.title.text, matchShare: share, verified: verified,
-                        note: !aligned ? "요청/실제 프레임 시각 다름" : share == nil ? (dynamic ? "합성 참조/시간/문구 불일치 또는 작은·투명·배경 대비 부족 글자" : "글자 내부 픽셀이 너무 적음") : nil, captionIndex: i, phase: dynamic ? "dynamic-" + phase : phase, actualTime: result.actualTime))
+                        note: !aligned ? "요청/실제 프레임 시각 다름" : share == nil ? (needsReference ? "합성 참조/시간/문구 불일치 또는 작은·투명·배경 대비 부족 글자" : "글자 내부 픽셀이 너무 적음") : nil, captionIndex: i, phase: dynamic ? "dynamic-" + phase : phase, actualTime: result.actualTime))
                     if let share, share < 0.6 {
                         issue(share < 0.3 ? .error : .warning, dynamic ? "dynamicBurnIn" : "burnIn", String(format: "출력 화면에서 자막이 확인되지 않음(일치 %.0f%%) · %@", share * 100, String(c.title.text.prefix(20))), t)
                     }
@@ -503,7 +508,7 @@ public enum OutputQuality {
             return OutputQualityUnverifiedRange(titleIndex: i, start: c.start, end: c.end, checks: unchecked, reason: reason)
         }
         let scope = OutputQualityScope(policyVersion: 3, layoutLimit: layoutLimit, burnInFrameLimit: burnInSamples,
-            samplePolicy: "layout: longest+even; static burn-in: first/middle/last opaque frame; supported effects: visible entrance/middle/exit glyph-mask vs composited preview; transitions, overlaps, unsampled times explicitly unverified",
+            samplePolicy: "layout: longest+even; static burn-in: first/middle/last opaque frame, including active-word colour against composited reference; supported effects: visible entrance/middle/exit glyph-mask vs composited preview; transitions, overlaps, unsampled times explicitly unverified",
             selectedLayoutIndices: order.filter { boxes[$0] != nil || dynamicLayoutTested.contains($0) }, unverifiedLayoutIndices: captions.indices.filter { boxes[$0] == nil && !dynamicLayoutTested.contains($0) },
             unverifiedBurnInIndices: captions.indices.filter { captions[$0].isCaption && !tested.contains($0) }, fullMoviePixelsVerified: false, unverifiedRanges: ranges)
         progress?(1)
@@ -578,28 +583,48 @@ public enum OutputQuality {
         let frame = preview.videoComposition?.frameDuration.seconds ?? 1.0 / 30
         guard abs(reference.actualTime.seconds - time) <= frame / 2 + 0.002,
               abs(backdrop.actualTime.seconds - time) <= frame / 2 + 0.002 else { return (nil, output.actualTime.seconds) }
-        let mask = try DynamicCaptionPixels.glyphs(clip: clip, time: time, size: CGSize(width: width, height: height))
+        let mask = try DynamicCaptionPixels.glyphs(clip: clip, time: requested, size: CGSize(width: width, height: height))
         func pixels(_ image: CGImage) -> [UInt8]? {
             var data = [UInt8](repeating: 0, count: width * height * 4)
             guard let context = CGContext(data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return data
         }
-        guard let maskPixels = pixels(mask), let expected = pixels(reference.image), let bare = pixels(backdrop.image), let actual = pixels(output.image) else { return (nil, output.actualTime.seconds) }
+        guard let maskPixels = pixels(mask.image), let expected = pixels(reference.image), let bare = pixels(backdrop.image), let actual = pixels(output.image) else { return (nil, output.actualTime.seconds) }
         var solid = 0, same = 0
+        var activeSolid = 0, activeSame = 0, otherInteriors = 0
         for y in 1..<(height - 1) {
             for x in 1..<(width - 1) {
                 let p = (y * width + x) * 4, alpha = Int(maskPixels[p + 3])
                 // Opaque or partially transparent interiors, excluding interpolation edges.
                 guard alpha >= 32, [p - 4, p + 4, p - width * 4, p + width * 4].allSatisfy({ Int(maskPixels[$0 + 3]) >= alpha - 5 }) else { continue }
+                let active = mask.hasActiveWord && maskPixels[p] > maskPixels[p + 2]
+                if !active { otherInteriors += 1 }
                 // Compare with the same composition without this glyph. A matching white wall,
                 // near-zero opacity or other invisible text must never establish caption presence.
                 guard (0..<3).contains(where: { abs(Int(expected[p + $0]) - Int(bare[p + $0])) >= 48 }) else { continue }
-                guard (0..<3).contains(where: { abs(Int(expected[p + $0]) - Int(actual[p + $0])) > 40 }) == false else { solid += 1; continue }
-                solid += 1; same += 1
+                solid += 1
+                if active { activeSolid += 1 }
+                if (0..<3).allSatisfy({ abs(Int(expected[p + $0]) - Int(actual[p + $0])) <= 40 }) {
+                    same += 1
+                    if active { activeSame += 1 }
+                }
             }
         }
-        return (solid >= 50 ? Double(same) / Double(solid) : nil, output.actualTime.seconds)
+        guard solid >= 50 else { return (nil, output.actualTime.seconds) }
+        var share = Double(same) / Double(solid)
+        if mask.hasActiveWord {
+            // The inactive words can cover almost the entire title. They cannot establish that
+            // a short active word was highlighted, or conceal a highlight frozen on another word.
+            guard activeSolid >= 12 else { return (nil, output.actualTime.seconds) }
+            share = Double(activeSame) / Double(activeSolid)
+            if otherInteriors > 0 {
+                let otherSolid = solid - activeSolid
+                guard otherSolid >= 12 else { return (nil, output.actualTime.seconds) }
+                share = min(share, Double(same - activeSame) / Double(otherSolid))
+            }
+        }
+        return (share, output.actualTime.seconds)
     }
 
     public static func markdown(_ r: OutputQualityReport) -> String {
