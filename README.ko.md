@@ -1,12 +1,27 @@
 # JH CUT Studio
 
-[English](README.md) · [공개 사이트](https://jhcut-studio.jonghyun04.chatgpt.site) · [편집 시작 샘플](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [출시 준비 상태](docs/RELEASE-READINESS.md) · [기여 안내](CONTRIBUTING.md)
+Mac에서 영상과 자막을 편집하고 MP4로 출력할 수 있는 로컬 편집기입니다. 계정이나 구독 없이 사용합니다.
 
-Mac에서 계정·구독·자체 워터마크 없이 편집·저장·출력하는 로컬 영상 편집기입니다. 현재 소스는 **0.8.0, 빌드 14**입니다. [GitHub Releases에서 빌드 14 소스 프리뷰와 6초 단어 편집 샘플을 받을 수 있습니다](https://github.com/jonghyun0000/JHCutStudio/releases/tag/source-preview-0.8.0-build14). 정식 서명·공증한 Mac 설치 파일은 준비 중입니다. 상용 전문 편집기와 같은 완성도나 전체 요구 완료를 주장하지 않습니다.
+[English](README.md) · [简体中文](docs/START.zh-Hans.md) · [프로젝트 사이트](https://jhcut-studio.jonghyun04.chatgpt.site)
 
-현재 main 소스로 빌드하면 첫 실행 안내나 **앱 언어 / App Language** 메뉴에서 **한국어 · English · 简体中文**를 선택할 수 있습니다. 선택은 다음 실행에도 유지됩니다. 중국어 간체는 가져오기·자막·쇼츠·출력 화면부터 적용했고, 일부 고급 도구는 영어나 한국어로 표시됩니다. 앱 언어를 바꿔도 프로젝트와 자막 원문은 그대로입니다.
+## 처음 다운로드하고 실행하기
 
-저장소에 들어 있는 이미지로 [앱을 빌드하고 첫 MP4를 출력](#빌드와-실행)할 수 있습니다.
+**[Mac 시작 패키지 ZIP 다운로드](https://github.com/jonghyun0000/JHCutStudio/releases/download/mac-starter-0.8.0-build14/JHCutStudio-Mac-Starter.zip)** · [릴리스 안내와 SHA-256](https://github.com/jonghyun0000/JHCutStudio/releases/tag/mac-starter-0.8.0-build14)
+
+Apple Silicon Mac에서 소스를 한 번 빌드해 실행하는 패키지입니다. 최신 언어 전환을 담은 빌드 14 소스, 편집 소재, 6초짜리 예제가 들어 있습니다. macOS SDK 26 이상을 포함한 Apple 개발 도구가 필요합니다. 앱을 응용 프로그램 폴더로 바로 끌어 넣는 서명·공증 설치판은 준비 중입니다.
+
+1. ZIP을 **다운로드** 폴더에 받고 두 번 눌러 압축을 풉니다. 개발 도구를 처음 설치한다면 Spotlight에서 **터미널**을 열고 `xcode-select --install`을 입력한 뒤 설치를 마칩니다. 이미 설치한 도구의 SDK가 오래됐다면 Command Line Tools 또는 Xcode를 업데이트하세요.
+2. 터미널에 아래 한 줄을 붙여 넣고 엔터를 누릅니다. 앱을 만드는 동안 터미널 창을 열어 두세요.
+
+```bash
+bash "$HOME/Downloads/JHCutStudio-Mac-Starter/Start.sh"
+```
+
+3. **Six Words** 예제가 열리면 **스페이스바**로 재생하고 **⌘E**로 새 이름의 MP4를 출력하세요. 단어 두 개를 지워 6초를 4초로 줄이는 방법은 [예제 편집 안내](Examples/WordEditing/README.md#단어-편집해-보기)에 있습니다. 예제에는 음성 모델이 필요 없습니다.
+
+다음부터는 압축을 푼 폴더의 `Build/JH CUT Studio.app`을 Finder에서 바로 여세요. 편집한 예제는 `My Projects`에 있습니다. 다른 위치에 압축을 풀었다면 터미널에 `bash `를 입력하고 `Start.sh`를 창으로 끌어온 뒤 엔터를 누르세요.
+
+**앱 언어 / App Language** 메뉴에서 한국어·English·简体中文를 고를 수 있습니다. 일부 고급 도구는 영어나 한국어로 표시됩니다. [설치 문제 해결](docs/INSTALL-0.7.md) · [출시 준비 현황](docs/RELEASE-READINESS.md) · [기여 안내](CONTRIBUTING.md)
 
 ## 54초 편집 데모
 

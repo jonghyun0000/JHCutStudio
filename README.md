@@ -1,16 +1,27 @@
 # JH CUT Studio
 
-> Public development source: publication, successful builds and supported installation are separate gates. Check the actual source revision and Release assets. See [source/evaluation boundaries](docs/PUBLIC-PRIVATE-VALIDATION.md).
+A local video editor for Mac. Cut a multitrack timeline, edit captions and export an MP4 without creating an account.
 
-A local video editor for Mac, built for individual creators working with iPhone footage, short videos, interviews and promotional projects.
+[한국어로 시작하기](README.ko.md) · [简体中文入门](docs/START.zh-Hans.md) · [Project site](https://jhcut-studio.jonghyun04.chatgpt.site)
 
-Edit a multitrack timeline, create Korean, Japanese and English subtitle workflows, and export without an account, subscription or product watermark. Speech recognition runs on your Mac using a supported system language or an optional Whisper model.
+## Download and open your first project
 
-[한국어 안내](README.ko.md) · [Project site](https://jhcut-studio.jonghyun04.chatgpt.site) · [Starter projects](https://github.com/jonghyun0000/JHCutStudio/releases/tag/samples-0.7.0-v2) · [Release readiness](docs/RELEASE-READINESS.md) · [Contributing](CONTRIBUTING.md)
+**[Download Mac Starter ZIP](https://github.com/jonghyun0000/JHCutStudio/releases/download/mac-starter-0.8.0-build14/JHCutStudio-Mac-Starter.zip)** · [Release notes and SHA-256](https://github.com/jonghyun0000/JHCutStudio/releases/tag/mac-starter-0.8.0-build14)
 
-**Current source build 0.8.0 (14).** [Download the build 14 source preview and the Six Words editing sample](https://github.com/jonghyun0000/JHCutStudio/releases/tag/source-preview-0.8.0-build14). A signed Mac installer is in preparation. On the current main branch, choose **한국어**, **English** or **简体中文** in the welcome window or App Language menu. The choice is saved on your Mac. The Chinese interface covers import, captions, Shorts and export. Other catalogued tools use English until translated, and some advanced labels remain in Korean. This project does not claim feature or performance parity with a commercial editor.
+This is a source-build starter for Apple Silicon Macs. It includes the editor source, media library and an editable six-second example. Building it requires Apple Command Line Tools or Xcode with macOS SDK 26 or later. The drag-to-install, Apple-notarized app is still pending.
 
-[Build the app and export your first MP4](#build-and-run) using an image included in this checkout.
+1. Download the ZIP and double-click it in **Downloads** to extract it. If you have never installed Apple developer tools, open **Terminal** with Spotlight, run `xcode-select --install` and finish Apple's installer. If your installed SDK is too old, update Command Line Tools or Xcode.
+2. Paste this line into Terminal and press Return. Keep the window open while the app builds.
+
+```bash
+bash "$HOME/Downloads/JHCutStudio-Mac-Starter/Start.sh"
+```
+
+3. The editor opens a fresh **Six Words** project. Press **Space** to preview, then **⌘E** to export an MP4 with a new filename. To try a cut, follow the [word editing steps](Examples/WordEditing/README.md#try-the-edit). No speech model is needed for this sample.
+
+Next time, open `Build/JH CUT Studio.app` inside the extracted folder in Finder. Your example edits are under `My Projects`. If you extracted the ZIP elsewhere, type `bash ` in Terminal, drag `Start.sh` into the window and press Return.
+
+Choose **한국어**, **English** or **简体中文** in the App Language menu. Some advanced controls still use English or Korean. [Installation help](docs/INSTALL-0.7.md) · [Release readiness](docs/RELEASE-READINESS.md) · [Contributing](CONTRIBUTING.md)
 
 ## See a real edit
 
